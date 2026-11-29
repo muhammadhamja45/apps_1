@@ -1,0 +1,10 @@
+.env
+storage/logs/*.log
+vendor/
+node_modules/
+.DS_Store
+Thumbs.db
+backbone.sql
+F01_v2.sql
+F01.sql
+test.sql

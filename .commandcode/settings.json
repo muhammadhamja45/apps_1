@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(powershell -NoProfile -Command \"try { $r = Invoke-WebRequest -Uri 'http://localhost:8000/' -UseBasicParsing -TimeoutSec 10; Write-Output ('OK ' + $r.StatusCode + ' ' + $r.Content.Length + ' bytes') } catch { Write-Output ('ERR ' + $_.Exception.Message) }\")",
+      "Shell(powershell -NoProfile -Command \"Start-Sleep -Milliseconds 800; try { $r = Invoke-WebRequest -Uri 'http://localhost:8000/' -UseBasicParsing -TimeoutSec 10; Write-Output ('OK ' + $r.StatusCode + ' ' + $r.Content.Length + ' bytes') } catch { Write-Output ('ERR ' + $_.Exception.Message) }\")",
+      "Shell(type:*)",
+      "Shell(more:*)",
+      "powershell"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}
