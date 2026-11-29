@@ -106,6 +106,11 @@ final class Ebook extends Model
         return self::row('SELECT * FROM ebooks WHERE external_id = :external_id', ['external_id' => $externalId]);
     }
 
+    public static function hasSourceUrl(string $sourceUrl): bool
+    {
+        return self::value('SELECT 1 FROM ebooks WHERE source_url = :url LIMIT 1', ['url' => $sourceUrl]) !== null;
+    }
+
     public static function findByTitle(string $title, ?int $year = null, ?int $exceptId = null): ?array
     {
         $params = ['title' => $title];
@@ -345,10 +350,10 @@ final class Ebook extends Model
                     (SELECT COUNT(*)
                      FROM ebook_criterion_scores s
                      JOIN criteria cr ON cr.id = s.criterion_id
-                     WHERE s.ebook_id = e.id AND cr.scoring_method = 'admin' AND cr.is_active) AS scored_count,
+                     WHERE s.ebook_id = e.id AND cr.is_active) AS scored_count,
                     (SELECT COUNT(*)
                      FROM criteria cr
-                     WHERE cr.scoring_method = 'admin' AND cr.is_active) AS required_count
+                     WHERE cr.is_active) AS required_count
              FROM ebooks e
              LEFT JOIN categories c ON c.id = e.category_id
              {$where}
@@ -417,41 +422,25 @@ final class Ebook extends Model
         return (int) self::value('SELECT COUNT(*) FROM ebooks');
     }
 
-    public static function countMissingScores(int $manualCriteriaCount): int
-    {
-        if ($manualCriteriaCount === 0) {
-            return 0;
-        }
-
-        return (int) self::value(
-            "SELECT COUNT(*) FROM ebooks e
-             WHERE e.publication_status = 'published'
-               AND (SELECT COUNT(*)
-                    FROM ebook_criterion_scores s
-                    JOIN criteria cr ON cr.id = s.criterion_id
-                    WHERE s.ebook_id = e.id AND cr.scoring_method = 'admin' AND cr.is_active) < :required",
-            ['required' => $manualCriteriaCount]
-        );
-    }
-
-    public static function fullyScored(): array
+    public static function fullyScored(array $range): array
     {
         return self::rows(
-            "SELECT e.id, e.title, e.author, e.publication_year, e.cover_url, e.source_url,
-                    e.category_id, e.description, c.name AS category_name
+            "SELECT e.id, e.title, e.author, e.publication_year, e.cover_url, c.name AS category_name
              FROM ebooks e
              LEFT JOIN categories c ON c.id = e.category_id
              WHERE e.publication_status = 'published'
                AND NOT EXISTS (
                     SELECT 1
                     FROM criteria cr
-                    WHERE cr.scoring_method = 'admin' AND cr.is_active
+                    WHERE cr.is_active
                       AND NOT EXISTS (
                           SELECT 1 FROM ebook_criterion_scores s
                           WHERE s.ebook_id = e.id AND s.criterion_id = cr.id
+                            AND s.score BETWEEN :score_min AND :score_max
                       )
                )
-             ORDER BY e.title"
+             ORDER BY e.title, e.id",
+            ['score_min' => $range['min'], 'score_max' => $range['max']]
         );
     }
 }

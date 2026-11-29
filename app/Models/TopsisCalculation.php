@@ -51,7 +51,7 @@ final class TopsisCalculation extends Model
                     [
                         'calculation_id' => $calculationId,
                         'ebook_id' => (int) $detail['ebook_id'],
-                        'rank_position' => (int) $detail['rank'],
+                        'rank_position' => (int) $detail['rank_position'],
                         'd_plus' => round((float) $detail['d_plus'], 8),
                         'd_minus' => round((float) $detail['d_minus'], 8),
                         'preference' => round((float) $detail['preference'], 8),

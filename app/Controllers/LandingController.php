@@ -14,7 +14,7 @@ final class LandingController extends BaseController
     {
         $this->render('landing/index', [
             'title' => 'Beranda',
-            'pageDescription' => 'Temukan e-book DPR RI yang relevan dengan minat akademik Anda melalui rekomendasi berbasis metode TOPSIS.',
+            'pageDescription' => 'Jelajahi e-book DPR RI dan lihat rekomendasi berdasarkan penilaian kriteria TOPSIS.',
             'featured' => Ebook::featured(6),
             'subjectsByField' => Subject::groupedByFieldWithCounts(),
             'totalEbooks' => Ebook::countPublished(),

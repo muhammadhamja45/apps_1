@@ -8,6 +8,7 @@ use App\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Controllers\Admin\CriteriaController as AdminCriteriaController;
 use App\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Controllers\Admin\EbookController as AdminEbookController;
+use App\Controllers\Admin\ReportController as AdminReportController;
 use App\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Controllers\Admin\UserController as AdminUserController;
 use App\Controllers\AuthController;
@@ -24,6 +25,7 @@ return [
     ['GET', '/', [LandingController::class, 'index']],
     ['GET', '/tentang', [LandingController::class, 'about']],
     ['GET', '/jelajahi', [CatalogController::class, 'index']],
+    ['GET', '/ranking', [CatalogController::class, 'ranking']],
     ['GET', '/ebook/{id}', [CatalogController::class, 'show']],
     ['GET', '/ebook/{id}/akses', [CatalogController::class, 'accessSource']],
 
@@ -97,4 +99,6 @@ return [
     ['GET', '/admin/perhitungan', [AdminCalculationController::class, 'index'], 'admin'],
     ['GET', '/admin/perhitungan/{id}/ekspor', [AdminCalculationController::class, 'export'], 'admin'],
     ['GET', '/admin/perhitungan/{id}', [AdminCalculationController::class, 'show'], 'admin'],
+    ['GET', '/admin/laporan', [AdminReportController::class, 'index'], 'admin'],
+    ['GET', '/admin/laporan/{type}/pdf', [AdminReportController::class, 'download'], 'admin'],
 ];

@@ -6,7 +6,8 @@ require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Services\ImportService;
 
-$options = getopt('', ['skip-file', 'file::']);
+$options = getopt('', ['skip-file', 'file::', 'only-missing']);
+$onlyMissing = array_key_exists('only-missing', $options);
 $service = new ImportService();
 
 try {
@@ -18,11 +19,12 @@ try {
             exit(1);
         }
 
-        $count = $service->applyDataFile($file);
-        echo "Data staging dimuat ulang: {$count} baris dari " . basename($file) . ".\n";
+        $count = $service->applyDataFile($file, $onlyMissing);
+        $staging = $onlyMissing ? 'Sumber sementara' : 'Data staging';
+        echo "{$staging}: {$count} baris dari " . basename($file) . ".\n";
     }
 
-    $result = $service->syncShowcase();
+    $result = $service->syncShowcase(onlyMissing: $onlyMissing);
 
     echo "\nSinkronisasi selesai.\n";
     echo "  Total baris staging : {$result['total']}\n";

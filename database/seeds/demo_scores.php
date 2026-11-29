@@ -16,14 +16,14 @@ $force = in_array('--force', $argv, true);
 
 if ($clear) {
     if (!setting_is_demo('demo_scores') && !$force) {
-        fwrite(STDERR, "Tidak ada data DEMO aktif. Gunakan --force jika tetap ingin menghapus seluruh nilai.\n");
+        fwrite(STDERR, "Tidak ada data DEMO aktif. Gunakan --force untuk memeriksa catatan nilai DEMO.\n");
         exit(1);
     }
 
-    EbookScore::deleteAll();
+    EbookScore::clearDemo();
     Setting::set('demo_scores', '0');
     Setting::set('demo_weights', '0');
-    echo "Seluruh nilai kriteria dihapus. Penanda DEMO dinonaktifkan.\n";
+    echo "Nilai bertanda DEMO dihapus. Penanda DEMO dinonaktifkan.\n";
     exit(0);
 }
 
@@ -31,7 +31,10 @@ echo "== Pustaka DPR — Seeder Data DEMO ==\n\n";
 echo "PERINGATAN: nilai yang dihasilkan adalah data DEMO untuk pengujian alur TOPSIS,\n";
 echo "bukan penilaian akademik. Jangan gunakan untuk hasil penelitian final.\n\n";
 
-$manualCriteria = Criterion::manualActive();
+$manualCriteria = array_filter(
+    Criterion::active(),
+    static fn (array $criterion): bool => !in_array($criterion['code'], ['C1', 'C2'], true)
+);
 if ($manualCriteria === []) {
     fwrite(STDERR, "Tidak ada kriteria manual aktif.\n");
     exit(1);
@@ -93,7 +96,7 @@ try {
                 $ebookId,
                 $criterionId,
                 $score,
-                'Data DEMO — bukan penilaian akademik final.',
+                EbookScore::DEMO_NOTE,
                 $adminId
             );
             $saved++;

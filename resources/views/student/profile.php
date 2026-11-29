@@ -10,7 +10,7 @@ if (!in_array($currentField, $fields, true) && $fields !== []) {
         <p class="eyebrow">Akun mahasiswa</p>
         <h1 class="display-title mt-2 text-3xl sm:text-4xl">Profil & Minat</h1>
         <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-500">
-            Kelola data akademik dan tentukan subbidang yang menjadi fokus rekomendasi Anda.
+            Kelola data akademik dan subbidang yang Anda minati.
         </p>
     </div>
 </section>
@@ -126,8 +126,7 @@ if (!in_array($currentField, $fields, true) && $fields !== []) {
                 <div class="border-b border-slate-200 p-5">
                     <h2 class="font-serif text-xl font-medium text-navy-900">Bidang minat akademik</h2>
                     <p class="mt-1 text-xs leading-5 text-slate-500">
-                        Pilih satu bidang, lalu tentukan subbidang yang relevan. Minat ini memengaruhi kriteria
-                        kesesuaian minat dan relevansi bidang pada TOPSIS.
+                        Pilih satu bidang, lalu tentukan subbidang yang relevan dengan minat akademik Anda.
                     </p>
                 </div>
 

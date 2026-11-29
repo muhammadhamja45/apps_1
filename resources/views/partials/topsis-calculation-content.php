@@ -1,5 +1,6 @@
 <?php
 $isAdminView = $isAdminView ?? false;
+$liveCalculation = $liveCalculation ?? false;
 $topDetail = $details[0] ?? null;
 $totalWeight = array_sum(array_map('floatval', array_values($weightsRaw)));
 
@@ -20,7 +21,7 @@ $renderStepHeader = static function (int $number, string $title, string $descrip
         <div class="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="font-serif text-xl font-medium text-navy-900">Parameter perhitungan</h2>
-                <p class="mt-1 text-xs text-slate-500">Snapshot parameter yang tersimpan bersama hasil.</p>
+                <p class="mt-1 text-xs text-slate-500"><?= $liveCalculation ? 'Bobot dan nilai terbaru dari database.' : 'Parameter yang tersimpan bersama hasil.' ?></p>
             </div>
             <span class="badge badge-navy">Metode TOPSIS</span>
         </div>
@@ -37,22 +38,17 @@ $renderStepHeader = static function (int $number, string $title, string $descrip
                 <dt class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Tanggal perhitungan</dt>
                 <dd class="mt-1 text-sm text-slate-700"><?= e(format_date_id($calculation['created_at'], true)) ?></dd>
             </div>
-            <div>
-                <dt class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Bidang minat</dt>
-                <dd class="mt-1 text-sm text-slate-700"><?= e($calculation['interest_field'] ?: '—') ?></dd>
-            </div>
-            <div>
-                <dt class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Subbidang dipilih</dt>
-                <dd class="mt-1 flex flex-wrap gap-1.5">
-                    <?php if ($subjectNames === []): ?>
-                        <span class="text-sm text-slate-500">—</span>
-                    <?php else: ?>
+            <?php if (!empty($calculation['interest_field']) || $subjectNames !== []): ?>
+                <div>
+                    <dt class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Bidang minat saat perhitungan</dt>
+                    <dd class="mt-1 text-sm text-slate-700"><?= e($calculation['interest_field'] ?? '—') ?></dd>
+                    <dd class="mt-1 flex flex-wrap gap-1.5">
                         <?php foreach ($subjectNames as $subjectName): ?>
                             <span class="badge badge-blue"><?= e((string) $subjectName) ?></span>
                         <?php endforeach; ?>
-                    <?php endif; ?>
-                </dd>
-            </div>
+                    </dd>
+                </div>
+            <?php endif; ?>
             <div>
                 <dt class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Alternatif & kriteria</dt>
                 <dd class="mt-1 text-sm text-slate-700">
@@ -137,7 +133,9 @@ $renderStepHeader = static function (int $number, string $title, string $descrip
     </section>
 
     <section id="step-matriks" class="card scroll-mt-24">
-        <?php $renderStepHeader(2, 'Matriks keputusan (X)', 'Nilai setiap alternatif e-book terhadap seluruh kriteria aktif. C1 dan C2 dihitung dari minat mahasiswa; kriteria lainnya berasal dari penilaian administrator.'); ?>
+        <?php $renderStepHeader(2, 'Matriks keputusan (X)', !empty($calculation['interest_field'])
+            ? 'Nilai setiap alternatif e-book terhadap seluruh kriteria aktif pada perhitungan tersimpan.'
+            : 'Nilai manual setiap e-book terhadap seluruh kriteria aktif.'); ?>
         <div class="matrix-scroll m-5 mt-0">
             <table class="table-base table-compact min-w-[860px]">
                 <thead>

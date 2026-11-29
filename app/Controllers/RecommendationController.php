@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Models\StudentInterest;
-use App\Models\StudentProfile;
-use App\Models\Subject;
 use App\Models\TopsisCalculation;
 use App\Services\RecommendationService;
 use DomainException;
@@ -17,46 +14,23 @@ final class RecommendationController extends BaseController
     public function index(): void
     {
         $userId = (int) $this->user['id'];
-        $service = new RecommendationService();
-
-        $readiness = $service->readiness();
-        $latestCalculation = TopsisCalculation::latestForUser($userId);
-        $topDetails = $latestCalculation !== null
-            ? TopsisCalculation::topDetails((int) $latestCalculation['id'], 3)
-            : [];
+        $ranking = (new RecommendationService())->current();
 
         $this->render('recommendations/index', [
             'title' => 'Rekomendasi E-Book',
-            'pageDescription' => 'Dapatkan rekomendasi e-book DPR RI berdasarkan minat akademik Anda dengan metode TOPSIS.',
-            'readiness' => $readiness,
-            'profile' => StudentProfile::forUser($userId),
-            'subjectsByField' => Subject::groupedByFieldWithCounts(),
-            'fields' => Subject::fields(),
-            'interestIds' => StudentInterest::idsForUser($userId),
-            'latestCalculation' => $latestCalculation,
-            'topDetails' => $topDetails,
+            'pageDescription' => 'Rekomendasi e-book DPR RI berdasarkan penilaian dan bobot kriteria TOPSIS terbaru.',
+            'readiness' => $ranking['readiness'],
+            'latestCalculation' => TopsisCalculation::latestForUser($userId),
+            'topDetails' => array_slice($ranking['details'], 0, 3),
         ]);
     }
 
     public function run(): void
     {
         $userId = (int) $this->user['id'];
-        $field = trim((string) ($_POST['interest_field'] ?? ''));
-        $subjectIds = array_values(array_unique(array_filter(
-            array_map('intval', (array) ($_POST['subjects'] ?? [])),
-            static fn (int $id): bool => $id > 0
-        )));
-
-        if ($field === '' || $subjectIds === []) {
-            set_old_input($_POST);
-            flash('error', 'Pilih bidang dan minimal satu subbidang minat sebelum menjalankan rekomendasi.');
-            redirect('/rekomendasi');
-        }
-
         try {
-            $calculationId = (new RecommendationService())->run($userId, $field, $subjectIds);
+            $calculationId = (new RecommendationService())->run($userId);
         } catch (DomainException | InvalidArgumentException $exception) {
-            set_old_input($_POST);
             flash('error', $exception->getMessage());
             redirect('/rekomendasi');
         } catch (\Throwable $exception) {
@@ -68,7 +42,7 @@ final class RecommendationController extends BaseController
         clear_old_input();
         log_activity(
             'topsis.run',
-            'Menjalankan perhitungan TOPSIS untuk bidang ' . $field,
+            'Menyimpan hasil perhitungan TOPSIS dari penilaian terbaru',
             'topsis_calculation',
             $calculationId
         );

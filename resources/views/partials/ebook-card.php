@@ -38,6 +38,7 @@ $description = trim((string) ($ebook['description'] ?? ''));
             <p class="mt-1 line-clamp-1 text-xs text-slate-500">
                 <?= $author !== '' ? e($author) : 'Penulis belum tercatat' ?>
             </p>
+            <?php require base_path('resources/views/partials/topsis-score.php'); ?>
 
             <?php if (!empty($showDescription) && $description !== ''): ?>
                 <p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500"><?= e(excerpt($description, 120)) ?></p>

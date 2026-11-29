@@ -16,7 +16,7 @@ $demoScores = setting_is_demo('demo_scores');
         <div class="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div class="max-w-2xl">
                 <p class="eyebrow">Hasil perhitungan TOPSIS</p>
-                <h1 class="display-title mt-2 text-3xl sm:text-4xl">Rekomendasi untuk Anda</h1>
+                <h1 class="display-title mt-2 text-3xl sm:text-4xl">Hasil Ranking Tersimpan</h1>
                 <p class="mt-3 text-sm leading-6 text-slate-500">
                     Peringkat berikut dihitung dari <?= count($criteria) ?> kriteria aktif dan
                     <?= (int) $calculation['candidate_count'] ?> alternatif e-book.
@@ -44,10 +44,12 @@ $demoScores = setting_is_demo('demo_scores');
                 <i data-lucide="calendar" class="h-3.5 w-3.5 text-slate-400"></i>
                 <?= e(format_date_id($calculation['created_at'], true)) ?>
             </span>
-            <span class="inline-flex items-center gap-1.5">
-                <i data-lucide="compass" class="h-3.5 w-3.5 text-slate-400"></i>
-                Bidang: <?= e($calculation['interest_field'] ?: 'belum tercatat') ?>
-            </span>
+            <?php if (!empty($calculation['interest_field'])): ?>
+                <span class="inline-flex items-center gap-1.5">
+                    <i data-lucide="compass" class="h-3.5 w-3.5 text-slate-400"></i>
+                    Bidang <?= e($calculation['interest_field']) ?>
+                </span>
+            <?php endif; ?>
             <?php if ($subjectNames !== []): ?>
                 <span class="inline-flex flex-wrap items-center gap-1.5">
                     <i data-lucide="layers" class="h-3.5 w-3.5 text-slate-400"></i>
@@ -97,7 +99,7 @@ $demoScores = setting_is_demo('demo_scores');
         <div class="mt-8">
             <div class="flex items-end justify-between">
                 <div>
-                    <h2 class="font-serif text-2xl font-medium text-navy-900">Tiga rekomendasi teratas</h2>
+                    <h2 class="font-serif text-2xl font-medium text-navy-900">Rekomendasi teratas</h2>
                     <p class="mt-1 text-xs text-slate-500">Alternatif dengan nilai preferensi tertinggi.</p>
                 </div>
             </div>

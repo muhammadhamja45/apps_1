@@ -156,7 +156,7 @@ $initial = $user !== null ? mb_strtoupper(mb_substr((string) $user['name'], 0, 1
                 </div>
                 <p class="mt-4 max-w-sm text-sm leading-6 text-slate-500">
                     Platform pendukung keputusan yang membantu mahasiswa menemukan publikasi DPR RI
-                    sesuai minat akademik menggunakan metode TOPSIS.
+                    berdasarkan penilaian kriteria menggunakan metode TOPSIS.
                 </p>
                 <p class="mt-4 text-xs leading-5 text-slate-400">
                     Aplikasi penelitian skripsi Teknik Informatika. Bukan situs resmi Dewan Perwakilan Rakyat Republik Indonesia.

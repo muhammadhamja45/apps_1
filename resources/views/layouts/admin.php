@@ -22,6 +22,7 @@ $sections = [
             ['label' => 'Kriteria & Bobot', 'path' => '/admin/kriteria', 'icon' => 'scale'],
             ['label' => 'Penilaian E-Book', 'path' => '/admin/penilaian', 'icon' => 'clipboard-list'],
             ['label' => 'Riwayat Perhitungan', 'path' => '/admin/perhitungan', 'icon' => 'chart-no-axes-combined'],
+            ['label' => 'Laporan PDF', 'path' => '/admin/laporan', 'icon' => 'file-down'],
         ],
     ],
     [

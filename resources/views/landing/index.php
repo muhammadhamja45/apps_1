@@ -25,12 +25,11 @@ $subjectIcons = [
             </div>
 
             <h1 class="display-title mt-6 text-[40px] leading-[1.06] sm:text-[48px] lg:text-[56px]">
-                Temukan publikasi DPR RI yang <em class="font-normal italic text-accent-700">tepat</em> untuk minat akademik Anda.
+                Telusuri publikasi DPR RI dan temukan <em class="font-normal italic text-accent-700">rekomendasi e-book</em>.
             </h1>
 
             <p class="mt-6 max-w-xl text-[15px] leading-7 text-slate-600">
-                Pustaka DPR membantu mahasiswa menelusuri koleksi e-book resmi DPR RI, memilih bidang minat,
-                dan memperoleh urutan rekomendasi yang dihitung secara transparan dengan metode TOPSIS.
+                Pustaka DPR membantu mahasiswa menelusuri koleksi e-book resmi DPR RI, dan melihat urutan rekomendasi berdasarkan nilai dan bobot kriteria TOPSIS.
             </p>
 
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -209,7 +208,7 @@ $subjectIcons = [
     <div class="mt-10 grid gap-y-8 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-slate-200">
         <?php
         $steps = [
-            ['icon' => 'compass', 'title' => 'Pilih minat', 'text' => 'Tentukan bidang dan subbidang kajian yang relevan dengan kebutuhan akademik Anda.'],
+            ['icon' => 'compass', 'title' => 'Jelajahi katalog', 'text' => 'Telusuri koleksi berdasarkan kategori dan bidang kajian.'],
             ['icon' => 'clipboard-list', 'title' => 'Data disiapkan', 'text' => 'Sistem menyusun matriks keputusan dari nilai kriteria setiap e-book.'],
             ['icon' => 'chart-no-axes-combined', 'title' => 'TOPSIS menghitung', 'text' => 'Normalisasi, pembobotan, solusi ideal, jarak, dan nilai preferensi dihitung di server.'],
             ['icon' => 'book-open', 'title' => 'Baca hasilnya', 'text' => 'Lihat peringkat, nilai preferensi, dan seluruh tahapan perhitungan secara transparan.'],
@@ -254,8 +253,7 @@ $subjectIcons = [
                 </p>
                 <p>
                     Rekomendasi tidak dihasilkan dari popularitas semata. Delapan kriteria penelitian dinilai
-                    oleh administrator, sementara kesesuaian minat dan relevansi bidang dihitung dari pilihan
-                    subbidang mahasiswa. Seluruh parameter perhitungan disimpan agar hasil dapat ditelusuri dan
+                    oleh administrator, termasuk C1 dan C2. Parameter perhitungan dapat disimpan agar hasil dapat ditelusuri dan
                     dibandingkan dengan perhitungan manual.
                 </p>
                 <div class="rounded-md border border-slate-200 bg-slate-50 p-4">
@@ -278,7 +276,7 @@ $subjectIcons = [
                 Siap menemukan referensi berikutnya?
             </h2>
             <p class="mt-3 text-sm leading-6 text-slate-300">
-                Buat akun mahasiswa, atur bidang minat, dan jalankan perhitungan rekomendasi TOPSIS.
+                Buat akun mahasiswa untuk menyimpan hasil perhitungan TOPSIS dan mengakses riwayat Anda.
             </p>
         </div>
         <div class="flex flex-col gap-3 sm:flex-row">

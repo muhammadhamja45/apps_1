@@ -30,6 +30,9 @@ foreach (['search', 'subject_id', 'category_id', 'year'] as $key) {
 </section>
 
 <section class="container-page py-8 lg:py-10">
+    <div class="mb-8">
+        <?php require base_path('resources/views/partials/topsis-top.php'); ?>
+    </div>
     <form method="get" action="<?= url('/jelajahi') ?>" class="rounded-lg border border-slate-200 bg-white p-4 shadow-card">
         <input type="hidden" name="view" value="<?= e($filters['view']) ?>">
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
@@ -173,6 +176,7 @@ foreach (['search', 'subject_id', 'category_id', 'year'] as $key) {
                                 <?= e($ebook['title']) ?>
                             </h2>
                             <p class="mt-1 text-xs text-slate-500"><?= $author !== '' ? e($author) : 'Penulis belum tercatat' ?></p>
+                            <?php require base_path('resources/views/partials/topsis-score.php'); ?>
                             <p class="mt-2 hidden line-clamp-2 text-xs leading-5 text-slate-500 sm:block">
                                 <?= e(excerpt($ebook['description'] ?? '', 180)) ?>
                             </p>

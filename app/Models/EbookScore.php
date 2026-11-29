@@ -6,6 +6,8 @@ namespace App\Models;
 
 final class EbookScore extends Model
 {
+    public const DEMO_NOTE = 'Data DEMO — bukan penilaian akademik final.';
+
     public static function forEbook(int $ebookId): array
     {
         $rows = self::rows(
@@ -54,7 +56,14 @@ final class EbookScore extends Model
         return $map;
     }
 
-    public static function upsert(int $ebookId, int $criterionId, ?float $score, ?string $note, ?int $userId): void
+    public static function upsert(
+        int $ebookId,
+        int $criterionId,
+        ?float $score,
+        ?string $note,
+        ?int $userId,
+        bool $keepNote = false
+    ): void
     {
         if ($score === null) {
             self::run(
@@ -64,43 +73,53 @@ final class EbookScore extends Model
             return;
         }
 
+        $noteUpdate = $keepNote
+            ? 'CASE WHEN ebook_criterion_scores.note = :demo_note AND ebook_criterion_scores.score <> EXCLUDED.score
+                     THEN NULL ELSE ebook_criterion_scores.note END'
+            : 'EXCLUDED.note';
+        $params = [
+            'ebook_id' => $ebookId,
+            'criterion_id' => $criterionId,
+            'score' => $score,
+            'note' => $note,
+            'updated_by' => $userId,
+        ];
+        if ($keepNote) {
+            $params['demo_note'] = self::DEMO_NOTE;
+        }
         self::run(
             'INSERT INTO ebook_criterion_scores (ebook_id, criterion_id, score, note, updated_by)
              VALUES (:ebook_id, :criterion_id, :score, :note, :updated_by)
              ON CONFLICT (ebook_id, criterion_id) DO UPDATE SET
                 score = EXCLUDED.score,
-                note = EXCLUDED.note,
+                note = ' . $noteUpdate . ',
                 updated_by = EXCLUDED.updated_by',
-            [
-                'ebook_id' => $ebookId,
-                'criterion_id' => $criterionId,
-                'score' => $score,
-                'note' => $note,
-                'updated_by' => $userId,
-            ]
+            $params
         );
     }
 
-    public static function saveMatrix(array $scoresByEbook, array $notesByEbook, int $userId): int
+    public static function saveMatrix(array $scoresByEbook, array $notesByEbook, int $userId, bool $replaceNotes = false): void
     {
-        $saved = 0;
         $db = self::db();
         $db->beginTransaction();
 
         try {
+            $db->exec('LOCK TABLE ebook_criterion_scores IN ROW EXCLUSIVE MODE');
+            $range = Criterion::scoreRange();
             foreach ($scoresByEbook as $ebookId => $criterionScores) {
                 foreach ($criterionScores as $criterionId => $score) {
-                    if ($score === '' || $score === null) {
-                        continue;
+                    if ($score !== null && ($score < $range['min'] || $score > $range['max'])) {
+                        throw new \DomainException('Skala penilaian telah berubah. Periksa rentang nilai dan coba lagi.');
                     }
+                    $note = $notesByEbook[$ebookId][$criterionId] ?? '';
                     self::upsert(
                         (int) $ebookId,
                         (int) $criterionId,
-                        (float) $score,
-                        $notesByEbook[$ebookId][$criterionId] ?? null,
-                        $userId
+                        $score,
+                        $note === '' ? null : $note,
+                        $userId,
+                        !$replaceNotes
                     );
-                    $saved++;
                 }
             }
 
@@ -110,28 +129,6 @@ final class EbookScore extends Model
             throw $exception;
         }
 
-        return $saved;
-    }
-
-    public static function countScoredEbooks(int $manualCriteriaCount): int
-    {
-        if ($manualCriteriaCount === 0) {
-            return 0;
-        }
-
-        return (int) self::value(
-            "SELECT COUNT(*) FROM (
-                SELECT s.ebook_id
-                FROM ebook_criterion_scores s
-                JOIN criteria cr ON cr.id = s.criterion_id
-                JOIN ebooks e ON e.id = s.ebook_id
-                WHERE cr.scoring_method = 'admin' AND cr.is_active
-                  AND e.publication_status = 'published'
-                GROUP BY s.ebook_id
-                HAVING COUNT(DISTINCT s.criterion_id) >= :required
-             ) scored",
-            ['required' => $manualCriteriaCount]
-        );
     }
 
     public static function countRows(): int
@@ -150,9 +147,9 @@ final class EbookScore extends Model
         return ['min' => (float) $row['minimum'], 'max' => (float) $row['maximum']];
     }
 
-    public static function deleteAll(): void
+    public static function clearDemo(): void
     {
-        self::run('DELETE FROM ebook_criterion_scores');
+        self::run('DELETE FROM ebook_criterion_scores WHERE note = :note', ['note' => self::DEMO_NOTE]);
     }
 
     public static function averageByCriterion(): array

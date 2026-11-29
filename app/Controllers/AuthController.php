@@ -114,7 +114,7 @@ final class AuthController extends BaseController
             login_user($user);
             User::updateLastLogin($userId);
             clear_old_input();
-            flash('success', 'Akun berhasil dibuat. Lengkapi bidang minat Anda untuk mulai memperoleh rekomendasi.');
+            flash('success', 'Akun berhasil dibuat. Anda dapat melihat rekomendasi dan menyimpan hasil perhitungan.');
             redirect('/dashboard');
         }
 

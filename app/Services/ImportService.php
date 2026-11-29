@@ -21,7 +21,7 @@ final class ImportService
     /**
      * Memuat ulang tabel staging ebook_showcase dari berkas SQL sumber.
      */
-    public function applyDataFile(string $path): int
+    public function applyDataFile(string $path, bool $temporary = false): int
     {
         if (!is_file($path)) {
             throw new RuntimeException('Berkas data tidak ditemukan: ' . $path);
@@ -34,8 +34,19 @@ final class ImportService
 
         $sql = preg_replace('/^\xEF\xBB\xBF/', '', $sql) ?? $sql;
         $database = Database::connection();
-        $database->exec('TRUNCATE TABLE ebook_showcase');
-        $database->exec($sql);
+        $database->beginTransaction();
+        try {
+            if ($temporary) {
+                $database->exec('CREATE TEMP TABLE ebook_showcase (LIKE ebook_showcase INCLUDING DEFAULTS)');
+            } else {
+                $database->exec('TRUNCATE TABLE ebook_showcase');
+            }
+            $database->exec($sql);
+            $database->commit();
+        } catch (Throwable $exception) {
+            $database->rollBack();
+            throw $exception;
+        }
 
         return (int) $database->query('SELECT COUNT(*) FROM ebook_showcase')->fetchColumn();
     }
@@ -43,7 +54,7 @@ final class ImportService
     /**
      * Menyelaraskan data staging ke tabel katalog ebooks.
      */
-    public function syncShowcase(?int $userId = null): array
+    public function syncShowcase(?int $userId = null, bool $onlyMissing = false): array
     {
         $rows = Database::connection()
             ->query('SELECT * FROM ebook_showcase ORDER BY id')
@@ -70,19 +81,25 @@ final class ImportService
                     continue;
                 }
 
+                $title = mb_substr($title, 0, 300);
+                $sourceUrl = trim((string) ($row['source_url'] ?? '')) ?: null;
+                $existing = Ebook::findByExternalId($externalId);
+                if ($onlyMissing && ($existing !== null || Ebook::findByTitle($title) !== null
+                    || ($sourceUrl !== null && Ebook::hasSourceUrl($sourceUrl)))) {
+                    $skipped++;
+                    continue;
+                }
+
                 $description = $this->cleanDescription($row['description'] ?? null);
                 $categoryId = $this->ensureCategory($row['category'] ?? null);
                 $year = $this->extractYear($title, $description);
                 $author = $this->extractAuthor((string) ($row['description'] ?? ''));
                 $coverUrl = trim((string) ($row['cover_image_url'] ?? '')) ?: null;
-                $sourceUrl = trim((string) ($row['source_url'] ?? '')) ?: null;
                 $pageCount = $row['page_count'] !== null ? max(0, (int) $row['page_count']) : null;
-
-                $existing = Ebook::findByExternalId($externalId);
 
                 if ($existing !== null) {
                     Ebook::updateFromSource((int) $existing['id'], [
-                        'title' => mb_substr($title, 0, 300),
+                        'title' => $title,
                         'description' => $description,
                         'cover_url' => $coverUrl,
                         'source_url' => $sourceUrl,
@@ -97,7 +114,7 @@ final class ImportService
 
                 $ebookId = Ebook::create([
                     'external_id' => $externalId,
-                    'title' => mb_substr($title, 0, 300),
+                    'title' => $title,
                     'author' => $author,
                     'publication_year' => $year,
                     'category_id' => $categoryId,

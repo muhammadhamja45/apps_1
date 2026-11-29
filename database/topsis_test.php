@@ -113,12 +113,16 @@ $zeroCriteria = [
     ['id' => 2, 'code' => 'C2', 'name' => 'Zero 2', 'criterion_type' => 'benefit', 'weight' => 1],
 ];
 $zeroAlternatives = [
-    ['ebook_id' => 1, 'title' => 'Nol A', 'scores' => [1 => 0, 2 => 0]],
+    ['ebook_id' => 3, 'title' => 'Nol A', 'scores' => [1 => 0, 2 => 0]],
     ['ebook_id' => 2, 'title' => 'Nol B', 'scores' => [1 => 0, 2 => 0]],
+    ['ebook_id' => 1, 'title' => 'Nol A', 'scores' => [1 => 0, 2 => 0]],
 ];
 
 try {
     $zeroResult = (new TopsisService())->calculate($zeroCriteria, $zeroAlternatives);
+    if (array_column($zeroResult['alternatives'], 'ebook_id') !== [1, 3, 2]) {
+        $failures[] = 'Preferensi yang sama harus diurutkan berdasarkan judul, kemudian ID e-book.';
+    }
     foreach ($zeroResult['alternatives'] as $alternative) {
         if (abs((float) $alternative['preference']) > 0.0000001) {
             $failures[] = 'Kasus nol: nilai preferensi seharusnya 0.';
@@ -126,6 +130,17 @@ try {
     }
 } catch (Throwable $exception) {
     $failures[] = 'Kasus nol gagal dihitung: ' . $exception->getMessage();
+}
+
+$invalidCriteria = $zeroCriteria;
+$invalidCriteria[0]['criterion_type'] = 'unknown';
+try {
+    (new TopsisService())->calculate($invalidCriteria, $zeroAlternatives);
+    $failures[] = 'Jenis kriteria selain benefit atau cost harus ditolak.';
+} catch (InvalidArgumentException $exception) {
+    if (!str_contains($exception->getMessage(), 'Jenis kriteria')) {
+        $failures[] = 'Validasi jenis kriteria menghasilkan pesan yang tidak sesuai.';
+    }
 }
 
 echo "== Pengujian TOPSIS ==\n\n";

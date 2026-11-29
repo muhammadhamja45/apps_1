@@ -50,6 +50,7 @@ try {
     }
     $database->exec($seed);
     echo "✓ Data awal (kriteria, bidang, kategori, admin) diterapkan.\n";
+    require __DIR__ . '/migrate.php';
 
     $importService = new ImportService();
     $dataFile = BASE_PATH . '/data_book.sql';

@@ -108,6 +108,7 @@ $description = trim((string) ($ebook['description'] ?? ''));
 
             <div class="mt-8 border-t border-slate-200 pt-7">
                 <h2 class="font-serif text-xl font-medium text-navy-900">Informasi publikasi</h2>
+                <?php require base_path('resources/views/partials/topsis-score.php'); ?>
                 <dl class="mt-4 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
                     <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-3 sm:block sm:border-0 sm:pb-0">
                         <dt class="text-xs font-medium uppercase tracking-[0.06em] text-slate-400">Penulis</dt>

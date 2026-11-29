@@ -213,7 +213,7 @@ foreach ($activeCriteria as $criterion) {
         <div class="card p-5">
             <h2 class="font-serif text-lg font-medium text-navy-900">Skala penilaian</h2>
             <p class="mt-1 text-xs leading-5 text-slate-500">
-                Rentang nilai untuk penilaian admin dan pemetaan skor otomatis C1/C2.
+                Rentang nilai manual untuk seluruh kriteria aktif, termasuk C1 dan C2.
             </p>
 
             <form method="post" action="<?= url('/admin/kriteria/pengaturan') ?>" class="mt-4 space-y-4" novalidate>
@@ -221,11 +221,11 @@ foreach ($activeCriteria as $criterion) {
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="score_min" class="label">Minimum</label>
-                        <input type="number" id="score_min" name="score_min" value="<?= e($scoreMin) ?>" min="0" max="100" step="0.5" class="input" required>
+                        <input type="number" id="score_min" name="score_min" value="<?= e($scoreMin) ?>" min="0" max="100" step="0.01" class="input" required>
                     </div>
                     <div>
                         <label for="score_max" class="label">Maksimum</label>
-                        <input type="number" id="score_max" name="score_max" value="<?= e($scoreMax) ?>" min="0" max="100" step="0.5" class="input" required>
+                        <input type="number" id="score_max" name="score_max" value="<?= e($scoreMax) ?>" min="0" max="100" step="0.01" class="input" required>
                     </div>
                 </div>
                 <button type="submit" class="btn btn-secondary btn-sm w-full">

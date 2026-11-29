@@ -3,8 +3,8 @@
         <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">TOPSIS</p>
         <h1 class="mt-1 font-serif text-3xl font-medium tracking-tight text-navy-900">Penilaian E-Book</h1>
         <p class="mt-2 text-sm text-slate-500">
-            Isi nilai e-book terhadap kriteria yang dinilai administrator. Skala aktif:
-            <?= format_number($scoreMin, 0) ?>–<?= format_number($scoreMax, 0) ?>.
+            Isi nilai manual untuk seluruh kriteria aktif, termasuk C1 dan C2. Skala
+            <?= e($scoreMin) ?>–<?= e($scoreMax) ?>.
         </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -26,7 +26,7 @@
     </div>
 <?php endif; ?>
 
-<div class="mt-5 grid gap-4 sm:grid-cols-3">
+<div class="mt-5 grid gap-4 sm:grid-cols-2">
     <div class="card p-4">
         <p class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">E-book ternilai</p>
         <p class="mt-1 font-serif text-xl font-medium text-navy-900"><?= (int) $readiness['scored_count'] ?>/<?= (int) $readiness['published_count'] ?></p>
@@ -34,10 +34,6 @@
     <div class="card p-4">
         <p class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Kriteria manual</p>
         <p class="mt-1 font-serif text-xl font-medium text-navy-900"><?= count($manualCriteria) ?></p>
-    </div>
-    <div class="card p-4">
-        <p class="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">Kriteria otomatis</p>
-        <p class="mt-1 font-serif text-xl font-medium text-navy-900"><?= count($computedCriteria) ?></p>
     </div>
 </div>
 
@@ -93,7 +89,14 @@
                         </tr>
                     <?php endif; ?>
                     <?php foreach ($ebooks as $ebook): ?>
-                        <?php $ebookId = (int) $ebook['id']; ?>
+                        <?php
+                        $ebookId = (int) $ebook['id'];
+                        $savedScores = $scoreMatrix[$ebookId] ?? [];
+                        $validCount = count(array_filter($manualCriteria, static function (array $criterion) use ($savedScores, $scoreMin, $scoreMax): bool {
+                            $value = $savedScores[$criterion['id']] ?? null;
+                            return $value !== null && $value >= $scoreMin && $value <= $scoreMax;
+                        }));
+                        ?>
                         <tr>
                             <td>
                                 <div class="flex items-center gap-3">
@@ -111,13 +114,14 @@
                                             <?= e($ebook['category_name'] ?? 'Tanpa kategori') ?>
                                             · <?= $ebook['publication_year'] ? (int) $ebook['publication_year'] : 'Tahun belum tercatat' ?>
                                         </p>
+                                        <p class="mt-1 text-[11px] text-slate-500"><?= $validCount ?>/<?= count($manualCriteria) ?> kriteria terisi</p>
                                     </div>
                                 </div>
                             </td>
                             <?php foreach ($manualCriteria as $criterion): ?>
                                 <?php
                                 $criterionId = (int) $criterion['id'];
-                                $value = $scoreMatrix[$ebookId][$criterionId] ?? '';
+                                $value = $savedScores[$criterionId] ?? '';
                                 ?>
                                 <td class="text-center">
                                     <input type="number"
@@ -142,16 +146,13 @@
         <div class="flex flex-col gap-3 border-t border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div class="text-[11px] leading-5 text-slate-400">
                 <p>Kosongkan sel untuk mempertahankan nilai lama. Untuk menghapus satu nilai dan menambahkan catatan, buka halaman detail.</p>
-                <p class="mt-1">
-                    Kriteria otomatis:
-                    <?php foreach ($computedCriteria as $index => $criterion): ?><?= $index > 0 ? ', ' : '' ?><?= e($criterion['code']) ?> (<?= e($criterion['name']) ?>)<?php endforeach; ?>.
-                    Nilainya dihitung saat rekomendasi dijalankan.
-                </p>
             </div>
-            <button type="submit" class="btn btn-primary btn-sm shrink-0">
-                <i data-lucide="save" class="h-3.5 w-3.5"></i>
-                Simpan nilai halaman ini
-            </button>
+            <?php if ($ebooks !== [] && $manualCriteria !== []): ?>
+                <button type="submit" class="btn btn-primary btn-sm shrink-0">
+                    <i data-lucide="save" class="h-3.5 w-3.5"></i>
+                    Simpan nilai halaman ini
+                </button>
+            <?php endif; ?>
         </div>
     </div>
 </form>

@@ -1,0 +1,14 @@
+{
+    "name": "pustaka-dpr/apps-1",
+    "description": "Sistem pendukung keputusan rekomendasi e-book DPR RI",
+    "require": {
+        "php": "^8.2",
+        "dompdf/dompdf": "^3.1"
+    },
+    "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
+        "sort-packages": true
+    }
+}

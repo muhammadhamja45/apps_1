@@ -1,7 +1,7 @@
 # Pustaka DPR
 
-Sistem Pendukung Keputusan pemilihan e-book DPR RI berdasarkan minat mahasiswa
-bidang Hukum dan Ilmu Sosial Politik menggunakan metode **TOPSIS**.
+Sistem Pendukung Keputusan pemilihan e-book DPR RI untuk mahasiswa bidang Hukum
+dan Ilmu Sosial Politik, menggunakan penilaian manual dan metode **TOPSIS**.
 
 Aplikasi ini merupakan implementasi penelitian skripsi: PHP Native tanpa framework
 backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
@@ -14,6 +14,7 @@ backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
 - Landing page editorial dengan publikasi pilihan dan bidang kajian.
 - Katalog e-book: pencarian, filter bidang/kategori/tahun, sorting, grid/list, pagination.
 - Detail e-book: metadata, deskripsi, bidang kajian, tautan sumber resmi.
+- Ranking TOPSIS terbaru, rekomendasi tiga buku teratas, dan tahapan perhitungan.
 - Registrasi dan login mahasiswa; login administrator.
 
 **Mahasiswa**
@@ -28,7 +29,8 @@ backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
 - Dashboard statistik, grafik aktivitas dan distribusi kategori, kesiapan data TOPSIS.
 - CRUD e-book, kategori, bidang kajian.
 - Pengaturan delapan kriteria, bobot, jenis benefit/cost, dan skala penilaian.
-- Penilaian e-book per kriteria, termasuk catatan dasar penilaian.
+- Penilaian manual e-book per kriteria, termasuk C1, C2, dan catatan dasar penilaian.
+- Unduhan PDF alternatif, kriteria, bobot, tahapan TOPSIS, dan ranking.
 - Data mahasiswa dan detail aktivitasnya.
 - Riwayat seluruh perhitungan TOPSIS dan ekspor CSV.
 - Import CSV, ekspor katalog, sinkronisasi data staging DPR RI.
@@ -47,16 +49,17 @@ backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
 | Grafik | Chart.js (aset lokal) |
 | Font | Inter Variable, Newsreader Variable |
 
-Tidak ada framework backend dan tidak ada dependensi Composer. Node.js hanya
-digunakan untuk membangun ulang berkas CSS Tailwind (berkas hasil build sudah tersedia).
+Backend menggunakan PHP Native. Composer memasang Dompdf untuk laporan PDF.
+Node.js digunakan untuk membangun ulang CSS Tailwind. Hasil build sudah tersedia.
 
 ---
 
 ## Kebutuhan Sistem
 
 - PHP 8.2 atau lebih baru dengan ekstensi:
-  `pdo_pgsql`, `pgsql`, `mbstring`, `fileinfo`, `openssl`, `curl`, `intl`, `zip`.
+  `pdo_pgsql`, `pgsql`, `mbstring`, `dom`, `iconv`, `fileinfo`, `openssl`, `curl`, `intl`, `zip`.
 - PostgreSQL 14 atau lebih baru.
+- Composer 2 untuk memasang dependensi laporan PDF.
 - Node.js 18+ (opsional, hanya untuk rebuild CSS).
 
 Pada Windows, aktifkan ekstensi tersebut di `php.ini`:
@@ -77,6 +80,11 @@ date.timezone = Asia/Jakarta
 ---
 
 ## Instalasi
+
+Pasang dependensi PDF dengan `composer install` dari folder proyek.
+Untuk database aplikasi yang sudah ada, jalankan `php database/migrate.php`.
+Migrasi C1 dan C2 bisa dijalankan ulang dan mempertahankan buku, bobot, nilai
+yang tersimpan, serta riwayat perhitungan lama.
 
 1. **Siapkan konfigurasi**
 
@@ -110,8 +118,8 @@ date.timezone = Asia/Jakarta
    php database/seeds/demo_scores.php
    ```
 
-   Data ini **bukan penilaian akademik final** dan ditandai DEMO di aplikasi.
-   Berguna untuk mencoba alur TOPSIS sebelum nilai penelitian sebenarnya diisi.
+   Seeder untuk lingkungan uji ini mengisi kriteria selain C1 dan C2 dan
+   menandainya sebagai DEMO. C1 dan C2 tetap harus diisi secara manual.
 
 4. **Jalankan aplikasi**
 
@@ -144,6 +152,11 @@ date.timezone = Asia/Jakarta
 
 Metadata e-book berasal dari portal resmi [E-Media DPR RI](https://emedia.dpr.go.id/publishing/e-book).
 `data_book.sql` berisi perintah `INSERT` ke tabel staging `ebook_showcase`.
+
+Untuk menambahkan koleksi yang belum ada ke database lama, jalankan
+`php database/import_showcase.php --only-missing`. Mode ini membaca sumber ke
+tabel sementara dan melewati buku yang sudah cocok menurut ID sumber, judul,
+atau URL sumber. Nilai dan katalog yang sudah ada tetap tersimpan.
 
 ### Menambah data secara manual
 
@@ -208,8 +221,8 @@ tidak lengkap dikeluarkan serta dicatat jumlahnya pada hasil perhitungan.
 
 | Kode | Kriteria | Sumber nilai |
 |---|---|---|
-| C1 | Kesesuaian minat mahasiswa | Otomatis dari irisan subbidang minat |
-| C2 | Relevansi bidang kajian | Otomatis dari proporsi bidang kajian e-book |
+| C1 | Kesesuaian minat mahasiswa | Penilaian admin |
+| C2 | Relevansi bidang kajian | Penilaian admin |
 | C3 | Kedalaman materi | Penilaian admin |
 | C4 | Kemutakhiran tahun terbit | Penilaian admin |
 | C5 | Relevansi akademik | Penilaian admin |
@@ -217,14 +230,9 @@ tidak lengkap dikeluarkan serta dicatat jumlahnya pada hasil perhitungan.
 | C7 | Kemudahan dipahami | Penilaian admin |
 | C8 | Aksesibilitas e-book | Penilaian admin |
 
-**Rumus C1 dan C2** mengikuti skala penilaian yang diatur administrator:
-
-```
-C1 = min + (max − min) × (jumlah subbidang minat yang tercakup e-book ÷ jumlah subbidang yang dipilih)
-C2 = min + (max − min) × (jumlah bidang kajian e-book yang sesuai bidang minat ÷ jumlah bidang kajian e-book)
-```
-
-Default skala adalah 1–5 dan dapat diubah di `/admin/kriteria`.
+Skala awal untuk semua kriteria adalah 1–5. Administrator dapat mengubah skala
+dan jenis benefit atau cost di `/admin/kriteria`. Bidang dan kategori digunakan
+untuk pengelompokan katalog.
 
 ### Mengatur bobot dan nilai
 
@@ -232,7 +240,10 @@ Default skala adalah 1–5 dan dapat diubah di `/admin/kriteria`.
    tetapi total harus lebih dari 0. Bobot dinormalisasi otomatis.
 2. **Penilaian E-Book** — isi nilai setiap e-book pada kriteria manual. Gunakan halaman
    detail penilaian untuk menambahkan catatan dasar penilaian.
-3. Jalankan rekomendasi dari akun mahasiswa.
+3. Buka `/ranking` untuk Top 1–3, ranking lengkap, dan tahapan perhitungan dari
+   nilai terbaru. Akun mahasiswa dapat menyimpan hasil di `/rekomendasi`.
+4. Buka **Laporan PDF** di panel administrator (`/admin/laporan`) untuk
+   mengunduh laporan alternatif, kriteria, bobot, perhitungan, dan ranking.
 
 Jika bobot belum lengkap atau tidak ada e-book dengan nilai lengkap, sistem menolak
 menjalankan TOPSIS dan menampilkan pesan yang sesuai.
@@ -245,7 +256,7 @@ Melalui `/admin/kriteria` → **Hapus nilai DEMO**, atau:
 php database/seeds/demo_scores.php --clear
 ```
 
-Perintah ini menghapus seluruh nilai kriteria dan menonaktifkan penanda DEMO.
+Perintah ini menghapus nilai yang bertanda DEMO dan menonaktifkan penanda DEMO.
 Bobot yang sudah ada tetap dipertahankan agar dapat disesuaikan. Untuk memuat ulang
 data DEMO secara paksa:
 

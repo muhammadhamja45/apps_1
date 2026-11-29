@@ -35,6 +35,10 @@ final class TopsisService
                 throw new InvalidArgumentException('Data kriteria tidak lengkap.');
             }
 
+            if (!in_array($criterion['criterion_type'] ?? null, ['benefit', 'cost'], true)) {
+                throw new InvalidArgumentException('Jenis kriteria ' . $criterion['code'] . ' harus benefit atau cost.');
+            }
+
             if ($weight === null || !is_numeric($weight)) {
                 throw new InvalidArgumentException('Bobot kriteria ' . $criterion['code'] . ' belum diatur.');
             }
@@ -118,7 +122,7 @@ final class TopsisService
             $column = array_column($weighted, $criterionId);
             $max = max($column);
             $min = min($column);
-            $isBenefit = ($criteriaById[$criterionId]['criterion_type'] ?? 'benefit') !== 'cost';
+            $isBenefit = $criteriaById[$criterionId]['criterion_type'] === 'benefit';
 
             $idealPositive[$criterionId] = $isBenefit ? $max : $min;
             $idealNegative[$criterionId] = $isBenefit ? $min : $max;

@@ -49,13 +49,13 @@ final class CriteriaController extends BaseController
                 continue;
             }
 
-            $weight = (float) $raw;
-            if ($weight < 0) {
-                $errors[] = 'Bobot ' . $criterion['code'] . ' tidak boleh negatif.';
+            $weight = round((float) $raw, 4);
+            if ((float) $raw < 0 || $weight > 9999.9999) {
+                $errors[] = 'Bobot ' . $criterion['code'] . ' harus berada pada rentang 0–9999,9999.';
                 continue;
             }
 
-            $weights[$id] = round($weight, 4);
+            $weights[$id] = $weight;
             $total += $weight;
         }
 
@@ -115,27 +115,21 @@ final class CriteriaController extends BaseController
             redirect('/admin/kriteria');
         }
 
-        $min = (float) $minRaw;
-        $max = (float) $maxRaw;
+        $min = round((float) $minRaw, 2);
+        $max = round((float) $maxRaw, 2);
 
         if ($min < 0 || $max > 100 || $min >= $max) {
             flash('error', 'Rentang skala tidak valid. Nilai minimum harus lebih kecil dari maksimum (0–100).');
             redirect('/admin/kriteria');
         }
 
-        $bounds = EbookScore::bounds();
-        if ($bounds !== null && ($bounds['min'] < $min || $bounds['max'] > $max)) {
-            flash(
-                'error',
-                'Terdapat nilai kriteria di luar rentang baru ('
-                . format_number($bounds['min'], 2) . '–' . format_number($bounds['max'], 2)
-                . '). Sesuaikan nilai terlebih dahulu.'
-            );
+        try {
+            Criterion::updateScoreRange($min, $max);
+        } catch (\DomainException $exception) {
+            flash('error', $exception->getMessage());
             redirect('/admin/kriteria');
         }
 
-        Setting::set('score_min', (string) $min);
-        Setting::set('score_max', (string) $max);
         log_activity('criteria.settings', 'Mengubah skala penilaian menjadi ' . $min . '–' . $max);
         flash('success', 'Skala penilaian berhasil diperbarui.');
         redirect('/admin/kriteria');
@@ -148,7 +142,7 @@ final class CriteriaController extends BaseController
             redirect('/admin/kriteria');
         }
 
-        EbookScore::deleteAll();
+        EbookScore::clearDemo();
         Setting::set('demo_scores', '0');
         Setting::set('demo_weights', '0');
         log_activity('criteria.clear_demo', 'Menghapus seluruh data penilaian DEMO');
@@ -165,7 +159,7 @@ final class CriteriaController extends BaseController
 
         $page = $this->currentPage();
         $perPage = 10;
-        $manualCriteria = Criterion::manualActive();
+        $manualCriteria = Criterion::active();
         $pagination = $this->pagination(Ebook::count($filters), $perPage, $page);
         $ebooks = Ebook::paginate($filters, $perPage, $pagination['offset']);
         $ebookIds = array_map(static fn (array $ebook): int => (int) $ebook['id'], $ebooks);
@@ -178,10 +172,6 @@ final class CriteriaController extends BaseController
             'filters' => $filters,
             'categories' => Category::allWithCounts(),
             'manualCriteria' => $manualCriteria,
-            'computedCriteria' => array_values(array_filter(
-                Criterion::active(),
-                static fn (array $criterion): bool => $criterion['scoring_method'] !== 'admin'
-            )),
             'scoreMatrix' => EbookScore::matrix($ebookIds),
             'scoreMin' => (float) setting('score_min', 1),
             'scoreMax' => (float) setting('score_max', 5),
@@ -196,7 +186,7 @@ final class CriteriaController extends BaseController
         $range = Criterion::scoreRange();
         $manualIds = array_map(
             static fn (array $criterion): int => (int) $criterion['id'],
-            Criterion::manualActive()
+            Criterion::active()
         );
 
         $scoresByEbook = [];
@@ -214,20 +204,13 @@ final class CriteriaController extends BaseController
                     continue;
                 }
 
-                $rawValue = trim((string) $rawValue);
-                if ($rawValue === '') {
+                if (is_string($rawValue) && trim($rawValue) === '') {
                     continue;
                 }
 
-                if (!is_numeric($rawValue)) {
-                    $error = 'Nilai kriteria harus berupa angka.';
-                    break 2;
-                }
-
-                $score = (float) $rawValue;
-                if ($score < $range['min'] || $score > $range['max']) {
-                    $error = 'Nilai kriteria harus berada pada rentang '
-                        . format_number($range['min'], 0) . '–' . format_number($range['max'], 0) . '.';
+                $score = $this->validatedScore($rawValue, $range);
+                if ($score === null) {
+                    $error = $this->scoreError($range);
                     break 2;
                 }
 
@@ -245,7 +228,12 @@ final class CriteriaController extends BaseController
             redirect_back();
         }
 
-        EbookScore::saveMatrix($scoresByEbook, [], (int) $this->user['id']);
+        try {
+            EbookScore::saveMatrix($scoresByEbook, [], (int) $this->user['id']);
+        } catch (\DomainException $exception) {
+            flash('error', $exception->getMessage());
+            redirect_back();
+        }
         log_activity('scores.save', 'Menyimpan nilai kriteria untuk ' . count($scoresByEbook) . ' e-book');
         flash('success', count($scoresByEbook) . ' e-book berhasil diperbarui nilainya.');
         redirect_back();
@@ -263,11 +251,7 @@ final class CriteriaController extends BaseController
             'pageDescription' => 'Isi nilai dan catatan dasar penilaian untuk setiap kriteria.',
             'ebook' => $ebook,
             'subjects' => Ebook::subjects((int) $ebook['id']),
-            'manualCriteria' => Criterion::manualActive(),
-            'computedCriteria' => array_values(array_filter(
-                Criterion::active(),
-                static fn (array $criterion): bool => $criterion['scoring_method'] !== 'admin'
-            )),
+            'manualCriteria' => Criterion::active(),
             'scores' => EbookScore::forEbook((int) $ebook['id']),
             'scoreMin' => (float) setting('score_min', 1),
             'scoreMax' => (float) setting('score_max', 5),
@@ -285,50 +269,56 @@ final class CriteriaController extends BaseController
         $range = Criterion::scoreRange();
         $postedScores = (array) ($_POST['scores'] ?? []);
         $postedNotes = (array) ($_POST['notes'] ?? []);
-        $error = null;
+        $scores = [];
+        $notes = [];
 
-        foreach (Criterion::manualActive() as $criterion) {
+        foreach (Criterion::active() as $criterion) {
             $criterionId = (int) $criterion['id'];
-            $rawValue = trim((string) ($postedScores[$criterionId] ?? ''));
-
-            if ($rawValue === '') {
+            if (!array_key_exists($criterionId, $postedScores)) {
                 continue;
             }
-
-            if (!is_numeric($rawValue)) {
-                $error = 'Nilai ' . $criterion['code'] . ' harus berupa angka.';
-                break;
+            $rawValue = $postedScores[$criterionId];
+            $blank = is_string($rawValue) && trim($rawValue) === '';
+            $score = $blank ? null : $this->validatedScore($rawValue, $range);
+            if (!$blank && $score === null) {
+                flash('error', $criterion['code'] . ' — ' . $this->scoreError($range));
+                redirect('/admin/penilaian/' . (int) $ebook['id']);
             }
-
-            $score = (float) $rawValue;
-            if ($score < $range['min'] || $score > $range['max']) {
-                $error = 'Nilai ' . $criterion['code'] . ' harus berada pada rentang '
-                    . format_number($range['min'], 0) . '–' . format_number($range['max'], 0) . '.';
-                break;
-            }
+            $scores[$criterionId] = $score;
+            $note = $postedNotes[$criterionId] ?? '';
+            $notes[$criterionId] = is_string($note) ? mb_substr(trim($note), 0, 1000) : '';
         }
 
-        if ($error !== null) {
-            flash('error', $error);
-            redirect('/admin/penilaian/' . (int) $ebook['id']);
-        }
-
-        foreach (Criterion::manualActive() as $criterion) {
-            $criterionId = (int) $criterion['id'];
-            $rawValue = trim((string) ($postedScores[$criterionId] ?? ''));
-            $note = trim((string) ($postedNotes[$criterionId] ?? ''));
-
-            EbookScore::upsert(
-                (int) $ebook['id'],
-                $criterionId,
-                $rawValue === '' ? null : (float) $rawValue,
-                $note === '' ? null : mb_substr($note, 0, 1000),
-                (int) $this->user['id']
-            );
+        $ebookId = (int) $ebook['id'];
+        try {
+            EbookScore::saveMatrix([$ebookId => $scores], [$ebookId => $notes], (int) $this->user['id'], true);
+        } catch (\DomainException $exception) {
+            flash('error', $exception->getMessage());
+            redirect('/admin/penilaian/' . $ebookId);
         }
 
         log_activity('scores.save_ebook', 'Menyimpan nilai kriteria e-book: ' . $ebook['title'], 'ebook', (int) $ebook['id']);
         flash('success', 'Nilai kriteria berhasil disimpan.');
         redirect('/admin/penilaian/' . (int) $ebook['id']);
+    }
+
+    private function validatedScore(mixed $value, array $range): ?float
+    {
+        if (!is_numeric($value)) {
+            return null;
+        }
+
+        $score = (float) $value;
+        $stored = round($score, 2);
+        if ($score < $range['min'] || $score > $range['max'] || $stored < $range['min'] || $stored > $range['max']) {
+            return null;
+        }
+
+        return $stored;
+    }
+
+    private function scoreError(array $range): string
+    {
+        return 'Masukkan nilai angka dalam skala ' . $range['min'] . '–' . $range['max'] . '.';
     }
 }

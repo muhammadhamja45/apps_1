@@ -56,7 +56,7 @@ $isDemo = $demoScores;
             <div class="flex items-center justify-between border-b border-slate-200 p-5">
                 <div>
                     <h2 class="font-serif text-lg font-medium text-navy-900">Nilai kriteria manual</h2>
-                    <p class="mt-1 text-xs text-slate-500">Skala <?= format_number($scoreMin, 0) ?>–<?= format_number($scoreMax, 0) ?>. Kosongkan nilai untuk menghapusnya.</p>
+                    <p class="mt-1 text-xs text-slate-500">Skala <?= e($scoreMin) ?>–<?= e($scoreMax) ?>. Kosongkan nilai untuk menghapusnya.</p>
                 </div>
                 <span class="badge badge-neutral"><?= count($manualCriteria) ?> kriteria</span>
             </div>
@@ -109,31 +109,6 @@ $isDemo = $demoScores;
             </div>
         </form>
 
-        <?php if ($computedCriteria !== []): ?>
-            <div class="card p-5">
-                <h2 class="font-serif text-lg font-medium text-navy-900">Kriteria otomatis</h2>
-                <p class="mt-1 text-xs leading-5 text-slate-500">
-                    Kriteria berikut tidak diisi manual karena nilainya bergantung pada preferensi mahasiswa saat
-                    rekomendasi dijalankan.
-                </p>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                    <?php foreach ($computedCriteria as $criterion): ?>
-                        <div class="rounded-md border border-slate-200 p-3">
-                            <div class="flex items-center gap-2">
-                                <span class="flex h-6 min-w-6 items-center justify-center rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600"><?= e($criterion['code']) ?></span>
-                                <p class="text-xs font-medium text-slate-700"><?= e($criterion['name']) ?></p>
-                            </div>
-                            <p class="mt-1.5 text-[11px] leading-5 text-slate-500"><?= e($criterion['description'] ?: '') ?></p>
-                            <p class="mt-1 text-[10px] text-slate-400">
-                                <?= $criterion['scoring_method'] === 'interest_match'
-                                    ? 'Dihitung dari irisan subbidang minat dengan bidang kajian e-book.'
-                                    : 'Dihitung dari proporsi bidang kajian e-book yang sesuai bidang minat.' ?>
-                            </p>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
     </div>
 
     <aside class="space-y-5 lg:col-span-4">
@@ -144,8 +119,8 @@ $isDemo = $demoScores;
             </p>
             <ul class="mt-4 space-y-2.5 text-xs text-slate-600">
                 <?php
-                $min = (int) round($scoreMin);
-                $max = (int) round($scoreMax);
+                $min = (int) ceil($scoreMin);
+                $max = (int) floor($scoreMax);
                 $levelLabels = [
                     1 => 'Sangat rendah — hampir tidak memenuhi kriteria',
                     2 => 'Rendah — memenuhi sebagian kecil kriteria',

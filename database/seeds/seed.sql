@@ -26,11 +26,11 @@ ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO criteria (code, name, description, weight, criterion_type, scoring_method, sort_order) VALUES
     ('C1', 'Kesesuaian minat mahasiswa',
-     'Tingkat kecocokan topik e-book dengan subbidang minat yang dipilih mahasiswa. Dihitung otomatis dari irisan bidang kajian e-book dengan subbidang minat mahasiswa.',
-     NULL, 'benefit', 'interest_match', 1),
+     'Tingkat kesesuaian isi e-book dengan kebutuhan dan minat akademik mahasiswa, dinilai secara manual berdasarkan isi buku.',
+     NULL, 'benefit', 'admin', 1),
     ('C2', 'Relevansi bidang kajian',
-     'Tingkat kesesuaian bidang kajian e-book dengan bidang minat akademik mahasiswa (Hukum atau Ilmu Sosial Politik). Dihitung otomatis dari proporsi bidang kajian e-book yang sesuai.',
-     NULL, 'benefit', 'field_match', 2),
+     'Tingkat relevansi pembahasan e-book terhadap bidang kajian, dinilai secara manual berdasarkan isi buku.',
+     NULL, 'benefit', 'admin', 2),
     ('C3', 'Kedalaman materi',
      'Tingkat kedalaman pembahasan materi dalam e-book berdasarkan penilaian akademik administrator.',
      NULL, 'benefit', 'admin', 3),

@@ -16,15 +16,6 @@ final class Criterion extends Model
         return self::rows('SELECT * FROM criteria WHERE is_active = TRUE ORDER BY sort_order, code');
     }
 
-    public static function manualActive(): array
-    {
-        return self::rows(
-            "SELECT * FROM criteria
-             WHERE is_active = TRUE AND scoring_method = 'admin'
-             ORDER BY sort_order, code"
-        );
-    }
-
     public static function find(int $id): ?array
     {
         return self::row('SELECT * FROM criteria WHERE id = :id', ['id' => $id]);
@@ -33,13 +24,6 @@ final class Criterion extends Model
     public static function countActive(): int
     {
         return (int) self::value('SELECT COUNT(*) FROM criteria WHERE is_active = TRUE');
-    }
-
-    public static function countManualActive(): int
-    {
-        return (int) self::value(
-            "SELECT COUNT(*) FROM criteria WHERE is_active = TRUE AND scoring_method = 'admin'"
-        );
     }
 
     public static function weightSummary(): array
@@ -137,9 +121,36 @@ final class Criterion extends Model
 
     public static function scoreRange(): array
     {
-        return [
-            'min' => (float) setting('score_min', 1),
-            'max' => (float) setting('score_max', 5),
-        ];
+        $values = array_column(
+            self::rows("SELECT key, value FROM settings WHERE key IN ('score_min', 'score_max')"),
+            'value',
+            'key'
+        );
+
+        return ['min' => (float) ($values['score_min'] ?? 1), 'max' => (float) ($values['score_max'] ?? 5)];
+    }
+
+    public static function updateScoreRange(float $min, float $max): void
+    {
+        $db = self::db();
+        $db->beginTransaction();
+
+        try {
+            $db->exec('LOCK TABLE ebook_criterion_scores IN SHARE MODE');
+            $bounds = EbookScore::bounds();
+            if ($bounds !== null && ($bounds['min'] < $min || $bounds['max'] > $max)) {
+                throw new \DomainException(
+                    'Nilai yang tersimpan berada pada rentang ' . $bounds['min'] . '–' . $bounds['max']
+                    . '. Sesuaikan nilai e-book sebelum mengubah skala.'
+                );
+            }
+
+            Setting::set('score_min', (string) $min);
+            Setting::set('score_max', (string) $max);
+            $db->commit();
+        } catch (\Throwable $exception) {
+            $db->rollBack();
+            throw $exception;
+        }
     }
 }

@@ -18,7 +18,7 @@ $fieldsCount = count($subjectsByField);
                 </h1>
                 <p class="mt-5 max-w-2xl text-[15px] leading-7 text-slate-600">
                     Pustaka DPR dirancang sebagai implementasi penelitian Sistem Pendukung Keputusan untuk
-                    membantu mahasiswa memilih e-book DPR RI berdasarkan minat dan pertimbangan akademik.
+                    membantu mahasiswa memilih e-book DPR RI berdasarkan penilaian dan bobot kriteria akademik.
                 </p>
             </div>
             <div class="lg:col-span-4">
@@ -206,10 +206,10 @@ $fieldsCount = count($subjectsByField);
                 <div class="rounded-lg bg-navy-900 p-5 text-white">
                     <i data-lucide="library-big" class="h-5 w-5 text-slate-300"></i>
                     <p class="mt-4 font-serif text-lg leading-7">
-                        Mulai dari minat Anda, lalu bandingkan hasilnya dengan pertimbangan akademik.
+                        Lihat ranking buku terbaru berdasarkan penilaian dan bobot kriteria TOPSIS.
                     </p>
-                    <a href="<?= url('/rekomendasi') ?>" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-200 hover:text-white">
-                        Buka halaman rekomendasi
+                    <a href="<?= url('/ranking') ?>" class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-slate-200 hover:text-white">
+                        Buka ranking e-book
                         <i data-lucide="arrow-right" class="h-4 w-4"></i>
                     </a>
                 </div>

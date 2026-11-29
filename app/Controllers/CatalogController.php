@@ -9,6 +9,7 @@ use App\Models\Ebook;
 use App\Models\Favorite;
 use App\Models\ReadingHistory;
 use App\Models\Subject;
+use App\Services\RecommendationService;
 
 final class CatalogController extends BaseController
 {
@@ -27,6 +28,12 @@ final class CatalogController extends BaseController
         $perPage = 12;
         $pagination = $this->pagination(Ebook::count($filters), $perPage, $page);
         $ebooks = Ebook::paginate($filters, $perPage, $pagination['offset']);
+        $ranking = (new RecommendationService())->current();
+        $ranksByEbook = array_column($ranking['details'], null, 'ebook_id');
+        foreach ($ebooks as &$ebook) {
+            $ebook['topsis'] = $ranksByEbook[$ebook['id']] ?? null;
+        }
+        unset($ebook);
 
         $this->render('ebooks/index', [
             'title' => 'Jelajahi E-Book',
@@ -37,6 +44,16 @@ final class CatalogController extends BaseController
             'categories' => Category::allWithCounts(),
             'subjectsByField' => Subject::groupedByFieldWithCounts(),
             'years' => Ebook::years(),
+            'topDetails' => array_slice($ranking['details'], 0, 3),
+        ]);
+    }
+
+    public function ranking(): void
+    {
+        $ranking = (new RecommendationService())->current();
+        $this->render('ebooks/ranking', $ranking + [
+            'title' => 'Ranking E-Book TOPSIS',
+            'topDetails' => array_slice($ranking['details'], 0, 3),
         ]);
     }
 
@@ -48,6 +65,9 @@ final class CatalogController extends BaseController
         }
 
         $ebookId = (int) $ebook['id'];
+        $ranking = (new RecommendationService())->current();
+        $ranksByEbook = array_column($ranking['details'], null, 'ebook_id');
+        $ebook['topsis'] = $ranksByEbook[$ebookId] ?? null;
         $isFavorite = false;
 
         if (auth_check() && is_student()) {

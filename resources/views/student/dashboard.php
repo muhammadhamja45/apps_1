@@ -36,7 +36,7 @@ $canRun = !empty($readiness['can_run']);
                 <div>
                     <p class="text-sm font-semibold text-amber-900">Lengkapi bidang minat akademik</p>
                     <p class="mt-1 text-sm leading-6 text-amber-800">
-                        Pilih bidang dan subbidang agar sistem dapat menghitung kesesuaian minat pada rekomendasi TOPSIS.
+                        Simpan bidang dan subbidang yang Anda minati di profil akademik.
                     </p>
                 </div>
             </div>
@@ -91,77 +91,7 @@ $canRun = !empty($readiness['can_run']);
 
     <div class="mt-8 grid gap-8 lg:grid-cols-12">
         <div class="space-y-8 lg:col-span-8">
-            <div class="card">
-                <div class="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 class="font-serif text-xl font-medium text-navy-900">Rekomendasi terakhir</h2>
-                        <p class="mt-1 text-xs text-slate-500">
-                            <?php if ($latestCalculation !== null): ?>
-                                <?= e(format_date_id($latestCalculation['created_at'], true)) ?>
-                                · <?= (int) $latestCalculation['candidate_count'] ?> alternatif
-                            <?php else: ?>
-                                Belum ada perhitungan yang dijalankan
-                            <?php endif; ?>
-                        </p>
-                    </div>
-                    <?php if ($latestCalculation !== null): ?>
-                        <a href="<?= url('/rekomendasi/' . (int) $latestCalculation['id']) ?>" class="btn btn-secondary btn-sm">
-                            Lihat hasil lengkap
-                            <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
-                        </a>
-                    <?php endif; ?>
-                </div>
-
-                <?php if ($latestCalculation === null): ?>
-                    <div class="p-8 text-center">
-                        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                            <i data-lucide="sparkles" class="h-5 w-5"></i>
-                        </span>
-                        <p class="mt-4 text-sm font-medium text-navy-900">Belum ada rekomendasi</p>
-                        <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-                            Tentukan bidang minat Anda, lalu jalankan perhitungan TOPSIS untuk memperoleh urutan e-book yang relevan.
-                        </p>
-                        <a href="<?= url('/rekomendasi') ?>" class="btn btn-primary btn-sm mt-5">Mulai rekomendasi</a>
-                    </div>
-                <?php else: ?>
-                    <div class="divide-y divide-slate-100">
-                        <?php foreach ($topDetails as $detail): ?>
-                            <?php $relevance = score_relevance((float) $detail['preference']); ?>
-                            <div class="flex items-center gap-4 p-4 sm:p-5">
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-900 font-serif text-sm font-medium text-white">
-                                    <?= (int) $detail['rank_position'] ?>
-                                </span>
-                                <div class="w-12 shrink-0 sm:w-14">
-                                    <div class="cover-frame">
-                                        <img src="<?= e(!empty($detail['cover_url']) ? $detail['cover_url'] : asset('assets/images/cover-placeholder.svg')) ?>"
-                                             alt="Sampul <?= e($detail['title']) ?>" <?= !empty($detail['cover_url']) ? 'data-cover' : '' ?> loading="lazy">
-                                    </div>
-                                </div>
-                                <div class="min-w-0 flex-1">
-                                    <a href="<?= url('/ebook/' . (int) $detail['ebook_id']) ?>"
-                                       class="line-clamp-2 font-serif text-base font-medium leading-snug text-navy-900 hover:text-accent-700">
-                                        <?= e($detail['title']) ?>
-                                    </a>
-                                    <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                                        <span><?= !empty($detail['category_name']) ? e($detail['category_name']) : 'Tanpa kategori' ?></span>
-                                        <span aria-hidden="true">·</span>
-                                        <span><?= $detail['publication_year'] ? (int) $detail['publication_year'] : 'Tahun belum tercatat' ?></span>
-                                    </div>
-                                </div>
-                                <div class="w-24 shrink-0 text-right">
-                                    <p class="tabular font-serif text-lg font-medium text-navy-900"><?= format_number($detail['preference'], 4) ?></p>
-                                    <p class="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">Nilai V</p>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <div class="flex items-center justify-between border-t border-slate-200 px-5 py-3">
-                        <span class="text-xs text-slate-400">Bidang: <?= e($latestCalculation['interest_field'] ?: '—') ?></span>
-                        <a href="<?= url('/rekomendasi/riwayat') ?>" class="text-xs font-medium text-accent-700 hover:text-accent-600">Riwayat rekomendasi</a>
-                    </div>
-                <?php endif; ?>
-            </div>
-
+            <?php require base_path('resources/views/partials/topsis-top.php'); ?>
             <div>
                 <div class="flex items-center justify-between">
                     <h2 class="font-serif text-xl font-medium text-navy-900">E-book terbaru</h2>
