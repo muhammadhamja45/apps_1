@@ -22,11 +22,17 @@ final class RecommendationService
     public function current(bool $calculate = true): array
     {
         $db = Database::connection();
+        $mysql = Database::isMysql();
+        if ($mysql) {
+            $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+        }
         $db->beginTransaction();
 
         try {
             // Scores and weights must reflect the same committed database state.
-            $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            if (!$mysql) {
+                $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            }
             $criteria = Criterion::active();
             $range = Criterion::scoreRange();
             $books = $criteria === [] ? [] : Ebook::fullyScored($range);

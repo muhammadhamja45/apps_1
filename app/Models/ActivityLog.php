@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Config\Database;
+use DateTimeImmutable;
+
 final class ActivityLog extends Model
 {
     public static function recentForUser(int $userId, int $limit = 8): array
@@ -36,27 +39,23 @@ final class ActivityLog extends Model
     public static function dailyCounts(int $days = 7): array
     {
         $days = max(1, min(90, $days));
-
+        $today = new DateTimeImmutable((string) self::value('SELECT CURRENT_DATE'));
+        $firstDay = $today->modify('-' . ($days - 1) . ' days');
         $rows = self::rows(
-            "SELECT TO_CHAR(d.day, 'YYYY-MM-DD') AS date, COUNT(a.id) AS total
-             FROM generate_series(
-                    CURRENT_DATE - INTERVAL '{$days} days' + INTERVAL '1 day',
-                    CURRENT_DATE,
-                    INTERVAL '1 day'
-                  ) AS d(day)
-             LEFT JOIN activity_logs a ON a.created_at::date = d.day::date
-             GROUP BY d.day
-             ORDER BY d.day"
+            'SELECT CAST(created_at AS DATE) AS activity_day, COUNT(*) AS total
+             FROM activity_logs
+             WHERE created_at >= :start_at AND created_at < :end_at
+             GROUP BY CAST(created_at AS DATE)',
+            ['start_at' => $firstDay->format('Y-m-d'), 'end_at' => $today->modify('+1 day')->format('Y-m-d')]
         );
 
-        return array_map(
-            static fn (array $row): array => [
-                'date' => $row['date'],
-                'label' => format_date_id($row['date']),
-                'total' => (int) $row['total'],
-            ],
-            $rows
-        );
+        $counts = array_column($rows, 'total', 'activity_day');
+        $series = [];
+        for ($day = $firstDay; $day <= $today; $day = $day->modify('+1 day')) {
+            $date = $day->format('Y-m-d');
+            $series[] = ['date' => $date, 'label' => format_date_id($date), 'total' => (int) ($counts[$date] ?? 0)];
+        }
+        return $series;
     }
 
     public static function countAll(): int
@@ -66,18 +65,19 @@ final class ActivityLog extends Model
 
     public static function countToday(): int
     {
-        return (int) self::value('SELECT COUNT(*) FROM activity_logs WHERE created_at::date = CURRENT_DATE');
+        return (int) self::value('SELECT COUNT(*) FROM activity_logs WHERE CAST(created_at AS DATE) = CURRENT_DATE');
     }
 
     public static function distinctActiveStudents(int $days = 30): int
     {
         $days = max(1, $days);
+        $interval = Database::isMysql() ? "INTERVAL {$days} DAY" : "INTERVAL '{$days} days'";
 
         return (int) self::value(
             "SELECT COUNT(DISTINCT user_id)
              FROM activity_logs
              WHERE user_id IS NOT NULL
-               AND created_at > NOW() - INTERVAL '{$days} days'"
+               AND created_at > NOW() - {$interval}"
         );
     }
 }

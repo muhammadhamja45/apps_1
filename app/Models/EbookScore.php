@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Config\Database;
+
 final class EbookScore extends Model
 {
     public const DEMO_NOTE = 'Data DEMO — bukan penilaian akademik final.';
@@ -73,10 +75,15 @@ final class EbookScore extends Model
             return;
         }
 
+        $mysql = Database::isMysql();
+        $incoming = $mysql ? 'incoming' : 'EXCLUDED';
         $noteUpdate = $keepNote
-            ? 'CASE WHEN ebook_criterion_scores.note = :demo_note AND ebook_criterion_scores.score <> EXCLUDED.score
-                     THEN NULL ELSE ebook_criterion_scores.note END'
-            : 'EXCLUDED.note';
+            ? "CASE WHEN ebook_criterion_scores.note = :demo_note AND ebook_criterion_scores.score <> {$incoming}.score
+                     THEN NULL ELSE ebook_criterion_scores.note END"
+            : "{$incoming}.note";
+        $conflict = $mysql
+            ? 'AS incoming ON DUPLICATE KEY UPDATE'
+            : 'ON CONFLICT (ebook_id, criterion_id) DO UPDATE SET';
         $params = [
             'ebook_id' => $ebookId,
             'criterion_id' => $criterionId,
@@ -88,12 +95,12 @@ final class EbookScore extends Model
             $params['demo_note'] = self::DEMO_NOTE;
         }
         self::run(
-            'INSERT INTO ebook_criterion_scores (ebook_id, criterion_id, score, note, updated_by)
+            "INSERT INTO ebook_criterion_scores (ebook_id, criterion_id, score, note, updated_by)
              VALUES (:ebook_id, :criterion_id, :score, :note, :updated_by)
-             ON CONFLICT (ebook_id, criterion_id) DO UPDATE SET
-                score = EXCLUDED.score,
-                note = ' . $noteUpdate . ',
-                updated_by = EXCLUDED.updated_by',
+             {$conflict}
+                note = {$noteUpdate},
+                score = {$incoming}.score,
+                updated_by = {$incoming}.updated_by",
             $params
         );
     }
@@ -104,8 +111,11 @@ final class EbookScore extends Model
         $db->beginTransaction();
 
         try {
-            $db->exec('LOCK TABLE ebook_criterion_scores IN ROW EXCLUSIVE MODE');
-            $range = Criterion::scoreRange();
+            $mysql = Database::isMysql();
+            if (!$mysql) {
+                $db->exec('LOCK TABLE ebook_criterion_scores IN ROW EXCLUSIVE MODE');
+            }
+            $range = Criterion::scoreRange($mysql ? false : null);
             foreach ($scoresByEbook as $ebookId => $criterionScores) {
                 foreach ($criterionScores as $criterionId => $score) {
                     if ($score !== null && ($score < $range['min'] || $score > $range['max'])) {

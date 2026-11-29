@@ -15,7 +15,7 @@ final class Subject extends Model
     {
         return self::rows(
             "SELECT s.id, s.name, s.slug, s.field, s.description,
-                    COUNT(e.id) FILTER (WHERE e.publication_status = 'published') AS ebook_count
+                    COUNT(CASE WHEN e.publication_status = 'published' THEN e.id END) AS ebook_count
              FROM subjects s
              LEFT JOIN ebook_subjects es ON es.subject_id = s.id
              LEFT JOIN ebooks e ON e.id = es.ebook_id

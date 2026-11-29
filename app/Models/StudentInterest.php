@@ -32,6 +32,7 @@ final class StudentInterest extends Model
         $db->beginTransaction();
 
         try {
+            self::value('SELECT id FROM users WHERE id = :id FOR UPDATE', ['id' => $userId]);
             self::run('DELETE FROM student_interests WHERE user_id = :user_id', ['user_id' => $userId]);
 
             $subjectIds = array_values(array_unique(array_map('intval', $subjectIds)));
@@ -40,7 +41,7 @@ final class StudentInterest extends Model
                     continue;
                 }
                 self::run(
-                    'INSERT INTO student_interests (user_id, subject_id) VALUES (:user_id, :subject_id) ON CONFLICT DO NOTHING',
+                    'INSERT INTO student_interests (user_id, subject_id) VALUES (:user_id, :subject_id)',
                     ['user_id' => $userId, 'subject_id' => $subjectId]
                 );
             }

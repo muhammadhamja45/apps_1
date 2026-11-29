@@ -13,22 +13,20 @@ $databaseName = (string) $config['database'];
 echo "== Pustaka DPR — Setup Database ==\n\n";
 
 try {
-    $maintenanceDsn = sprintf(
-        'pgsql:host=%s;port=%d;dbname=postgres',
-        $config['host'],
-        $config['port']
-    );
-
-    $maintenance = new PDO($maintenanceDsn, $config['username'], $config['password'], [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-
-    $statement = $maintenance->prepare('SELECT 1 FROM pg_database WHERE datname = :name');
+    $mysql = Database::isMysql();
+    $maintenance = Database::connect($mysql ? null : 'postgres');
+    $statement = $maintenance->prepare($mysql
+        ? 'SELECT 1 FROM information_schema.schemata WHERE schema_name = :name'
+        : 'SELECT 1 FROM pg_database WHERE datname = :name');
     $statement->execute(['name' => $databaseName]);
 
     if ($statement->fetchColumn() === false) {
-        $maintenance->exec('CREATE DATABASE "' . str_replace('"', '""', $databaseName) . '"');
+        if ($mysql) {
+            $maintenance->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '``', $databaseName)
+                . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci');
+        } else {
+            $maintenance->exec('CREATE DATABASE "' . str_replace('"', '""', $databaseName) . '"');
+        }
         echo "✓ Database \"{$databaseName}\" dibuat.\n";
     } else {
         echo "• Database \"{$databaseName}\" sudah ada.\n";
@@ -37,14 +35,14 @@ try {
     $database = Database::connection();
     echo "✓ Koneksi database berhasil.\n";
 
-    $schema = file_get_contents(BASE_PATH . '/database/schema.sql');
+    $schema = file_get_contents(__DIR__ . ($mysql ? '/mysql/schema.sql' : '/schema.sql'));
     if ($schema === false) {
         throw new RuntimeException('Berkas schema.sql tidak dapat dibaca.');
     }
     $database->exec($schema);
     echo "✓ Skema tabel diterapkan.\n";
 
-    $seed = file_get_contents(BASE_PATH . '/database/seeds/seed.sql');
+    $seed = file_get_contents(__DIR__ . ($mysql ? '/mysql/seed.sql' : '/seeds/seed.sql'));
     if ($seed === false) {
         throw new RuntimeException('Berkas seed.sql tidak dapat dibaca.');
     }

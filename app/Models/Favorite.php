@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Config\Database;
+
 final class Favorite extends Model
 {
     public static function isFavorite(int $userId, int $ebookId): bool
@@ -24,8 +26,9 @@ final class Favorite extends Model
             return false;
         }
 
+        $conflict = Database::isMysql() ? 'ON DUPLICATE KEY UPDATE id = id' : 'ON CONFLICT DO NOTHING';
         self::run(
-            'INSERT INTO favorites (user_id, ebook_id) VALUES (:user_id, :ebook_id) ON CONFLICT DO NOTHING',
+            "INSERT INTO favorites (user_id, ebook_id) VALUES (:user_id, :ebook_id) {$conflict}",
             ['user_id' => $userId, 'ebook_id' => $ebookId]
         );
 

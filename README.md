@@ -4,7 +4,7 @@ Sistem Pendukung Keputusan pemilihan e-book DPR RI untuk mahasiswa bidang Hukum
 dan Ilmu Sosial Politik, menggunakan penilaian manual dan metode **TOPSIS**.
 
 Aplikasi ini merupakan implementasi penelitian skripsi: PHP Native tanpa framework
-backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
+backend, MySQL atau PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
 
 ---
 
@@ -43,7 +43,7 @@ backend, PostgreSQL, Tailwind CSS, dan Vanilla JavaScript.
 | Lapisan | Teknologi |
 |---|---|
 | Backend | PHP Native 8.2+ |
-| Database | PostgreSQL 14+ (`pdo_pgsql`) |
+| Database | MySQL 8.0.19+ (`pdo_mysql`) atau PostgreSQL 14+ (`pdo_pgsql`) |
 | Frontend | HTML5, Tailwind CSS, Vanilla JavaScript |
 | Ikon | Lucide (aset lokal) |
 | Grafik | Chart.js (aset lokal) |
@@ -58,7 +58,8 @@ Node.js digunakan untuk membangun ulang CSS Tailwind. Hasil build sudah tersedia
 
 - PHP 8.2 atau lebih baru dengan ekstensi:
   `pdo_pgsql`, `pgsql`, `mbstring`, `dom`, `iconv`, `fileinfo`, `openssl`, `curl`, `intl`, `zip`.
-- PostgreSQL 14 atau lebih baru.
+- MySQL 8.0.19 atau lebih baru, atau PostgreSQL 14 atau lebih baru.
+- Ekstensi PHP `pdo_mysql` untuk MySQL atau `pdo_pgsql` untuk PostgreSQL.
 - Composer 2 untuk memasang dependensi laporan PDF.
 - Node.js 18+ (opsional, hanya untuk rebuild CSS).
 
@@ -66,6 +67,7 @@ Pada Windows, aktifkan ekstensi tersebut di `php.ini`:
 
 ```ini
 extension_dir = "ext"
+extension=pdo_mysql
 extension=pdo_pgsql
 extension=pgsql
 extension=mbstring
@@ -88,16 +90,21 @@ yang tersimpan, serta riwayat perhitungan lama.
 
 1. **Siapkan konfigurasi**
 
-   Salin `.env.example` menjadi `.env`, lalu sesuaikan kredensial PostgreSQL:
+   Salin `.env.example` menjadi `.env`. Konfigurasi bawaan untuk MySQL lokal
+   memakai akun `root` dengan kata sandi kosong.
 
    ```env
+   DB_DRIVER=mysql
    DB_HOST=127.0.0.1
-   DB_PORT=5432
+   DB_PORT=3306
    DB_DATABASE=spk_ebook_dpr
-   DB_USERNAME=postgres
-   DB_PASSWORD=password_anda
+   DB_USERNAME=root
+   DB_PASSWORD=
    APP_URL=http://localhost:8000
    ```
+
+   Untuk PostgreSQL, gunakan `DB_DRIVER=pgsql`, `DB_PORT=5432`, serta
+   nama pengguna, kata sandi, dan nama database PostgreSQL Anda.
 
 2. **Buat database, skema, dan data awal**
 
@@ -107,7 +114,7 @@ yang tersimpan, serta riwayat perhitungan lama.
 
    Perintah ini:
    - membuat database jika belum ada,
-   - menerapkan `database/schema.sql`,
+   - menerapkan skema yang sesuai dari `database/mysql/schema.sql` atau `database/schema.sql`,
    - menerapkan seed kriteria, kategori, bidang kajian, dan akun admin,
    - memuat `data_book.sql` ke tabel staging `ebook_showcase`,
    - menyinkronkan 70 e-book ke katalog.
@@ -309,6 +316,7 @@ app/
   Validators/      Validasi input
 database/
   schema.sql       Skema PostgreSQL
+  mysql/           Skema dan data awal MySQL
   seeds/seed.sql   Data awal
   seeds/demo_scores.php
   setup.php

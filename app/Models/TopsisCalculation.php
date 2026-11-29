@@ -174,8 +174,9 @@ final class TopsisCalculation extends Model
         $where = '';
 
         if ($search !== '') {
-            $where = 'WHERE u.name ILIKE :search OR u.email ILIKE :search OR e.title ILIKE :search';
-            $params['search'] = '%' . $search . '%';
+            $where = 'WHERE LOWER(u.name) LIKE LOWER(:search_name) OR LOWER(u.email) LIKE LOWER(:search_email) OR LOWER(e.title) LIKE LOWER(:search_title)';
+            $pattern = '%' . $search . '%';
+            $params = ['search_name' => $pattern, 'search_email' => $pattern, 'search_title' => $pattern];
         }
 
         return self::rows(
@@ -198,8 +199,9 @@ final class TopsisCalculation extends Model
         $where = '';
 
         if ($search !== '') {
-            $where = 'WHERE u.name ILIKE :search OR u.email ILIKE :search OR e.title ILIKE :search';
-            $params['search'] = '%' . $search . '%';
+            $where = 'WHERE LOWER(u.name) LIKE LOWER(:search_name) OR LOWER(u.email) LIKE LOWER(:search_email) OR LOWER(e.title) LIKE LOWER(:search_title)';
+            $pattern = '%' . $search . '%';
+            $params = ['search_name' => $pattern, 'search_email' => $pattern, 'search_title' => $pattern];
         }
 
         return (int) self::value(
@@ -229,7 +231,7 @@ final class TopsisCalculation extends Model
 
     public static function countToday(): int
     {
-        return (int) self::value('SELECT COUNT(*) FROM topsis_calculations WHERE created_at::date = CURRENT_DATE');
+        return (int) self::value('SELECT COUNT(*) FROM topsis_calculations WHERE CAST(created_at AS DATE) = CURRENT_DATE');
     }
 
     private static function json(mixed $value): string

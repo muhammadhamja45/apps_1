@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Config\Database;
+
 final class Criterion extends Model
 {
     public static function all(): array
@@ -30,7 +32,7 @@ final class Criterion extends Model
     {
         return self::row(
             "SELECT COUNT(*) AS total,
-                    COUNT(*) FILTER (WHERE weight IS NULL) AS missing,
+                    COUNT(*) - COUNT(weight) AS missing,
                     COALESCE(SUM(weight), 0) AS total_weight
              FROM criteria
              WHERE is_active = TRUE"
@@ -102,7 +104,7 @@ final class Criterion extends Model
                 'name' => $name,
                 'description' => $description,
                 'type' => $type,
-                'is_active' => $isActive ? 'true' : 'false',
+                'is_active' => (int) $isActive,
             ]
         );
     }
@@ -119,10 +121,10 @@ final class Criterion extends Model
         );
     }
 
-    public static function scoreRange(): array
+    public static function scoreRange(?bool $exclusive = null): array
     {
         $values = array_column(
-            self::rows("SELECT key, value FROM settings WHERE key IN ('score_min', 'score_max')"),
+            Setting::scoreRangeRows($exclusive),
             'value',
             'key'
         );
@@ -136,7 +138,11 @@ final class Criterion extends Model
         $db->beginTransaction();
 
         try {
-            $db->exec('LOCK TABLE ebook_criterion_scores IN SHARE MODE');
+            if (Database::isMysql()) {
+                self::scoreRange(true);
+            } else {
+                $db->exec('LOCK TABLE ebook_criterion_scores IN SHARE MODE');
+            }
             $bounds = EbookScore::bounds();
             if ($bounds !== null && ($bounds['min'] < $min || $bounds['max'] > $max)) {
                 throw new \DomainException(

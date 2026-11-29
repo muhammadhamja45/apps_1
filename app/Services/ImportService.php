@@ -13,6 +13,8 @@ use Throwable;
 
 final class ImportService
 {
+    private string $showcaseTable = 'ebook_showcase';
+
     public function showcaseCount(): int
     {
         return (int) Database::connection()->query('SELECT COUNT(*) FROM ebook_showcase')->fetchColumn();
@@ -33,13 +35,30 @@ final class ImportService
         }
 
         $sql = preg_replace('/^\xEF\xBB\xBF/', '', $sql) ?? $sql;
+        $mysql = Database::isMysql();
+        $table = $mysql && $temporary ? 'ebook_showcase_import' : 'ebook_showcase';
+        if ($mysql) {
+            $sql = preg_replace_callback(
+                "/'(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)'::timestamp\b/i",
+                static fn (array $parts): string => "'{$parts[1]} {$parts[2]}'",
+                $sql
+            ) ?? $sql;
+            if ($temporary) {
+                $sql = preg_replace('/^([ \t]*INSERT\s+INTO\s+)ebook_showcase\b/im', '$1' . $table, $sql) ?? $sql;
+            }
+        }
         $database = Database::connection();
         $database->beginTransaction();
         try {
             if ($temporary) {
-                $database->exec('CREATE TEMP TABLE ebook_showcase (LIKE ebook_showcase INCLUDING DEFAULTS)');
+                if ($mysql) {
+                    $database->exec('CREATE TEMPORARY TABLE IF NOT EXISTS ebook_showcase_import LIKE ebook_showcase');
+                    $database->exec('DELETE FROM ebook_showcase_import');
+                } else {
+                    $database->exec('CREATE TEMP TABLE ebook_showcase (LIKE ebook_showcase INCLUDING DEFAULTS)');
+                }
             } else {
-                $database->exec('TRUNCATE TABLE ebook_showcase');
+                $database->exec($mysql ? 'DELETE FROM ebook_showcase' : 'TRUNCATE TABLE ebook_showcase');
             }
             $database->exec($sql);
             $database->commit();
@@ -48,7 +67,8 @@ final class ImportService
             throw $exception;
         }
 
-        return (int) $database->query('SELECT COUNT(*) FROM ebook_showcase')->fetchColumn();
+        $this->showcaseTable = $table;
+        return (int) $database->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
     }
 
     /**
@@ -57,7 +77,7 @@ final class ImportService
     public function syncShowcase(?int $userId = null, bool $onlyMissing = false): array
     {
         $rows = Database::connection()
-            ->query('SELECT * FROM ebook_showcase ORDER BY id')
+            ->query("SELECT * FROM {$this->showcaseTable} ORDER BY id")
             ->fetchAll();
 
         $inserted = 0;

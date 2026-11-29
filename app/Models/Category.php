@@ -15,7 +15,7 @@ final class Category extends Model
     {
         return self::rows(
             "SELECT c.id, c.name, c.slug, c.description,
-                    COUNT(e.id) FILTER (WHERE e.publication_status = 'published') AS ebook_count
+                    COUNT(CASE WHEN e.publication_status = 'published' THEN e.id END) AS ebook_count
              FROM categories c
              LEFT JOIN ebooks e ON e.category_id = c.id
              GROUP BY c.id

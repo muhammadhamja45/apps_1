@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Config\Database;
+use App\Models\Setting;
 use App\Models\User;
 
 /**
@@ -100,7 +101,7 @@ function setting(string $key, mixed $default = null): mixed
     if ($settings === null) {
         $settings = [];
         try {
-            $rows = Database::connection()->query('SELECT key, value FROM settings')->fetchAll();
+            $rows = Setting::all();
             foreach ($rows as $row) {
                 $settings[$row['key']] = $row['value'];
             }

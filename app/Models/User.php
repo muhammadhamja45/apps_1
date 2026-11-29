@@ -63,8 +63,9 @@ final class User extends Model
         $where = "WHERE u.role = 'student'";
 
         if ($search !== '') {
-            $where .= ' AND (u.name ILIKE :search OR u.email ILIKE :search OR p.nim ILIKE :search)';
-            $params['search'] = '%' . $search . '%';
+            $where .= ' AND (LOWER(u.name) LIKE LOWER(:search_name) OR LOWER(u.email) LIKE LOWER(:search_email) OR LOWER(p.nim) LIKE LOWER(:search_nim))';
+            $pattern = '%' . $search . '%';
+            $params += ['search_name' => $pattern, 'search_email' => $pattern, 'search_nim' => $pattern];
         }
 
         $limit = max(1, $limit);
@@ -90,8 +91,9 @@ final class User extends Model
         $where = "WHERE u.role = 'student'";
 
         if ($search !== '') {
-            $where .= ' AND (u.name ILIKE :search OR u.email ILIKE :search OR p.nim ILIKE :search)';
-            $params['search'] = '%' . $search . '%';
+            $where .= ' AND (LOWER(u.name) LIKE LOWER(:search_name) OR LOWER(u.email) LIKE LOWER(:search_email) OR LOWER(p.nim) LIKE LOWER(:search_nim))';
+            $pattern = '%' . $search . '%';
+            $params += ['search_name' => $pattern, 'search_email' => $pattern, 'search_nim' => $pattern];
         }
 
         return (int) self::value(
@@ -134,7 +136,7 @@ final class User extends Model
     public static function setActive(int $id, bool $active): void
     {
         self::run('UPDATE users SET is_active = :active WHERE id = :id AND role = :role', [
-            'active' => $active ? 'true' : 'false',
+            'active' => (int) $active,
             'id' => $id,
             'role' => 'student',
         ]);

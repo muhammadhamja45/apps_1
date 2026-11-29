@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Config\Database;
+
 final class Ebook extends Model
 {
     private static function filters(array $filters, bool $includeUnpublished): array
@@ -20,8 +22,9 @@ final class Ebook extends Model
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
-            $conditions[] = '(e.title ILIKE :search OR COALESCE(e.author, \'\') ILIKE :search OR COALESCE(e.description, \'\') ILIKE :search)';
-            $params['search'] = '%' . $search . '%';
+            $conditions[] = '(LOWER(e.title) LIKE LOWER(:search_title) OR LOWER(e.author) LIKE LOWER(:search_author) OR LOWER(e.description) LIKE LOWER(:search_description))';
+            $pattern = '%' . $search . '%';
+            $params += ['search_title' => $pattern, 'search_author' => $pattern, 'search_description' => $pattern];
         }
 
         if (!empty($filters['category_id'])) {
@@ -47,10 +50,10 @@ final class Ebook extends Model
     private static function orderBy(string $sort): string
     {
         return match ($sort) {
-            'oldest' => 'e.publication_year ASC NULLS LAST, e.title ASC',
+            'oldest' => '(e.publication_year IS NULL), e.publication_year ASC, e.title ASC',
             'title' => 'e.title ASC',
             'title_desc' => 'e.title DESC',
-            default => 'e.publication_year DESC NULLS LAST, e.created_at DESC, e.id DESC',
+            default => '(e.publication_year IS NULL), e.publication_year DESC, e.created_at DESC, e.id DESC',
         };
     }
 
@@ -117,7 +120,7 @@ final class Ebook extends Model
         $sql = 'SELECT * FROM ebooks WHERE LOWER(title) = LOWER(:title)';
 
         if ($year !== null) {
-            $sql .= ' AND publication_year IS NOT DISTINCT FROM :year';
+            $sql .= ' AND publication_year = :year';
             $params['year'] = $year;
         }
 
@@ -138,7 +141,7 @@ final class Ebook extends Model
              FROM ebooks e
              LEFT JOIN categories c ON c.id = e.category_id
              WHERE e.publication_status = 'published'
-             ORDER BY e.publication_year DESC NULLS LAST, e.created_at DESC, e.id DESC
+             ORDER BY (e.publication_year IS NULL), e.publication_year DESC, e.created_at DESC, e.id DESC
              LIMIT " . max(1, $limit)
         );
     }
@@ -150,7 +153,7 @@ final class Ebook extends Model
              FROM ebooks e
              LEFT JOIN categories c ON c.id = e.category_id
              WHERE e.publication_status = 'published'
-             ORDER BY e.is_featured DESC, e.publication_year DESC NULLS LAST, e.created_at DESC, e.id DESC
+             ORDER BY e.is_featured DESC, (e.publication_year IS NULL), e.publication_year DESC, e.created_at DESC, e.id DESC
              LIMIT " . max(1, $limit)
         );
     }
@@ -213,16 +216,24 @@ final class Ebook extends Model
 
     public static function setSubjects(int $ebookId, array $subjectIds): void
     {
-        self::run('DELETE FROM ebook_subjects WHERE ebook_id = :ebook_id', ['ebook_id' => $ebookId]);
-
-        foreach (array_unique(array_map('intval', $subjectIds)) as $subjectId) {
-            if ($subjectId <= 0) {
-                continue;
+        $db = self::db();
+        $db->beginTransaction();
+        try {
+            self::value('SELECT id FROM ebooks WHERE id = :id FOR UPDATE', ['id' => $ebookId]);
+            self::run('DELETE FROM ebook_subjects WHERE ebook_id = :ebook_id', ['ebook_id' => $ebookId]);
+            $ids = array_unique(array_map('intval', $subjectIds));
+            foreach ($ids as $subjectId) {
+                if ($subjectId > 0) {
+                    self::run(
+                        'INSERT INTO ebook_subjects (ebook_id, subject_id) VALUES (:ebook_id, :subject_id)',
+                        ['ebook_id' => $ebookId, 'subject_id' => $subjectId]
+                    );
+                }
             }
-            self::run(
-                'INSERT INTO ebook_subjects (ebook_id, subject_id) VALUES (:ebook_id, :subject_id) ON CONFLICT DO NOTHING',
-                ['ebook_id' => $ebookId, 'subject_id' => $subjectId]
-            );
+            $db->commit();
+        } catch (\Throwable $exception) {
+            $db->rollBack();
+            throw $exception;
         }
     }
 
@@ -247,7 +258,7 @@ final class Ebook extends Model
                 'source_url' => $data['source_url'] ?? null,
                 'page_count' => $data['page_count'] ?? null,
                 'publication_status' => $data['publication_status'] ?? 'published',
-                'is_featured' => !empty($data['is_featured']) ? 'true' : 'false',
+                'is_featured' => (int) !empty($data['is_featured']),
             ]
         );
 
@@ -282,7 +293,7 @@ final class Ebook extends Model
                 'source_url' => $data['source_url'] ?? null,
                 'page_count' => $data['page_count'] ?? null,
                 'publication_status' => $data['publication_status'] ?? 'published',
-                'is_featured' => !empty($data['is_featured']) ? 'true' : 'false',
+                'is_featured' => (int) !empty($data['is_featured']),
             ]
         );
     }
@@ -321,11 +332,14 @@ final class Ebook extends Model
 
     public static function allForExport(): array
     {
+        $subjectList = Database::isMysql()
+            ? "GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR '; ')"
+            : "STRING_AGG(s.name, '; ' ORDER BY s.name)";
         return self::rows(
             "SELECT e.id, e.external_id, e.title, e.author, e.publisher, e.publication_year,
                     c.name AS category,
                     COALESCE((
-                        SELECT STRING_AGG(s.name, '; ' ORDER BY s.name)
+                        SELECT {$subjectList}
                         FROM ebook_subjects es
                         JOIN subjects s ON s.id = es.subject_id
                         WHERE es.ebook_id = e.id
@@ -379,17 +393,20 @@ final class Ebook extends Model
         $limit = max(1, $limit);
 
         return self::rows(
-            "SELECT DISTINCT e.id, e.title, e.author, e.publication_year, e.cover_url, c.name AS category_name
+            "SELECT e.id, e.title, e.author, e.publication_year, e.cover_url, c.name AS category_name
              FROM ebooks e
              LEFT JOIN categories c ON c.id = e.category_id
-             LEFT JOIN ebook_subjects es ON es.ebook_id = e.id
              WHERE e.publication_status = 'published'
                AND e.id <> :ebook_id
                AND (
                     e.category_id = (SELECT category_id FROM ebooks WHERE id = :category_ebook_id)
-                    OR es.subject_id IN (SELECT subject_id FROM ebook_subjects WHERE ebook_id = :subject_ebook_id)
+                    OR EXISTS (
+                        SELECT 1 FROM ebook_subjects es
+                        JOIN ebook_subjects related ON related.subject_id = es.subject_id
+                        WHERE es.ebook_id = e.id AND related.ebook_id = :subject_ebook_id
+                    )
                )
-             ORDER BY e.publication_year DESC NULLS LAST, e.title
+             ORDER BY (e.publication_year IS NULL), e.publication_year DESC, e.title
              LIMIT " . $limit,
             [
                 'ebook_id' => $ebookId,
