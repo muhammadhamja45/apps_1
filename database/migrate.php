@@ -12,12 +12,20 @@ if (PHP_SAPI !== 'cli') {
 
 try {
     $db = Database::connection();
-    foreach (glob(__DIR__ . '/migrations/*.sql') ?: [] as $path) {
-        $sql = file_get_contents($path);
-        if ($sql === false) {
-            throw new RuntimeException('Berkas migrasi tidak dapat dibaca: ' . basename($path));
+    foreach (glob(__DIR__ . '/migrations/*') ?: [] as $path) {
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        if ($extension === 'php') {
+            $migration = require $path;
+            $migration($db);
+        } elseif ($extension === 'sql') {
+            $sql = file_get_contents($path);
+            if ($sql === false) {
+                throw new RuntimeException('Berkas migrasi tidak dapat dibaca: ' . basename($path));
+            }
+            $db->exec($sql);
+        } else {
+            continue;
         }
-        $db->exec($sql);
         echo 'Migrasi diterapkan: ' . basename($path) . PHP_EOL;
     }
 } catch (Throwable $exception) {

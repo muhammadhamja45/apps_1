@@ -214,7 +214,6 @@ CREATE TABLE IF NOT EXISTS topsis_calculation_details (
     normalized_scores   JSON NOT NULL,
     weighted_scores     JSON NOT NULL,
     UNIQUE (calculation_id, ebook_id),
-    UNIQUE (calculation_id, rank_position),
     FOREIGN KEY (calculation_id) REFERENCES topsis_calculations (id) ON DELETE CASCADE,
     FOREIGN KEY (ebook_id) REFERENCES ebooks (id) ON DELETE CASCADE,
     KEY idx_topsis_details_calculation (calculation_id, rank_position)

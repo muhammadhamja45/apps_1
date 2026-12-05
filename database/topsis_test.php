@@ -123,6 +123,9 @@ try {
     if (array_column($zeroResult['alternatives'], 'ebook_id') !== [1, 3, 2]) {
         $failures[] = 'Preferensi yang sama harus diurutkan berdasarkan judul, kemudian ID e-book.';
     }
+    if (array_column($zeroResult['alternatives'], 'rank') !== [1, 1, 1]) {
+        $failures[] = 'Preferensi yang sama harus memperoleh peringkat yang sama.';
+    }
     foreach ($zeroResult['alternatives'] as $alternative) {
         if (abs((float) $alternative['preference']) > 0.0000001) {
             $failures[] = 'Kasus nol: nilai preferensi seharusnya 0.';

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Criterion;
 use App\Models\Ebook;
+use DateTimeImmutable;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
@@ -29,7 +30,14 @@ final class PdfReportService
 
         $title = self::TITLES[$type];
         [$sections, $note] = $this->report($type);
-        $createdAt = format_date_id(date('c'), true);
+        $generatedAt = new DateTimeImmutable();
+        $createdAt = format_date_id($generatedAt, true);
+        $weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $signatureDate = $weekdays[(int) $generatedAt->format('w')] . ' ' . format_date_id($generatedAt);
+        $city = setting('report_city') ?: '[Kota]';
+        $signerPosition = setting('report_signer_position') ?: '[Jabatan]';
+        $signerName = setting('report_signer_name') ?: '[Nama penandatangan]';
+        $logo = 'data:image/png;base64,' . base64_encode(file_get_contents(base_path('public/assets/images/logo-dpr.png')));
         ob_start();
         require base_path('resources/views/admin/reports/pdf.php');
         $html = ob_get_clean();
@@ -42,15 +50,32 @@ final class PdfReportService
         ]);
         $pdf = new Dompdf($options);
         $pdf->setPaper('A4', 'landscape');
+        $pdf->setCallbacks([[
+            'event' => 'begin_frame',
+            'f' => static function (\Dompdf\FrameDecorator\AbstractFrameDecorator $frame, \Dompdf\Canvas $canvas): void {
+                $node = $frame->get_node();
+                if (!$node instanceof \DOMElement || $node->getAttribute('id') !== 'report-signature') {
+                    return;
+                }
+
+                // The table flows as a single row first, reserving its space before alignment at the bottom.
+                [, $top, , $height] = $frame->get_border_box();
+                $offset = $canvas->get_height() - 45 - $top - $height;
+                if ($offset > 0) {
+                    $frame->move(0, $offset);
+                }
+            },
+        ]]);
         $pdf->loadHtml($html, 'UTF-8');
         $pdf->render();
-        $pdf->getCanvas()->page_script(static function ($page, $pages, $canvas, $fonts): void {
+        $pdf->getCanvas()->page_script(static function ($page, $pages, $canvas, $fonts) use ($createdAt): void {
             $font = $fonts->getFont('DejaVu Sans', 'normal');
-            $canvas->line(34, 559, 808, 559, [0.77, 0.81, 0.86], 0.6);
-            $canvas->text(34, 567, 'Pustaka DPR', $font, 8, [0.28, 0.34, 0.42]);
+            $footerY = $canvas->get_height() - 36;
+            $canvas->line(34, $footerY, $canvas->get_width() - 34, $footerY, [0.77, 0.81, 0.86], 0.6);
+            $canvas->text(34, $footerY + 8, 'Pustaka DPR | ' . $createdAt, $font, 8, [0.28, 0.34, 0.42]);
             $label = "Halaman {$page} dari {$pages}";
             $width = $fonts->getTextWidth($label, $font, 8);
-            $canvas->text($canvas->get_width() - 34 - $width, 567, $label, $font, 8, [0.28, 0.34, 0.42]);
+            $canvas->text($canvas->get_width() - 34 - $width, $footerY + 8, $label, $font, 8, [0.28, 0.34, 0.42]);
         });
 
         header('Cache-Control: private, no-store');

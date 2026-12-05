@@ -216,8 +216,7 @@ CREATE TABLE IF NOT EXISTS topsis_calculation_details (
     raw_scores          JSONB NOT NULL,
     normalized_scores   JSONB NOT NULL,
     weighted_scores     JSONB NOT NULL,
-    UNIQUE (calculation_id, ebook_id),
-    UNIQUE (calculation_id, rank_position)
+    UNIQUE (calculation_id, ebook_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_topsis_details_calculation ON topsis_calculation_details (calculation_id, rank_position);

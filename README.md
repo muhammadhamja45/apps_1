@@ -159,6 +159,9 @@ yang tersimpan, serta riwayat perhitungan lama.
 
 Metadata e-book berasal dari portal resmi [E-Media DPR RI](https://emedia.dpr.go.id/publishing/e-book).
 `data_book.sql` berisi perintah `INSERT` ke tabel staging `ebook_showcase`.
+Koleksi awal AnyFlip dilengkapi dengan publikasi DPR RI dari FlipBuilder.
+Tautan pada masing-masing entri mengarah ke publikasi sumber. Metadata terbit
+tambahan mengikuti keterangan yang tercantum pada publikasi.
 
 Untuk menambahkan koleksi yang belum ada ke database lama, jalankan
 `php database/import_showcase.php --only-missing`. Mode ini membaca sumber ke
@@ -219,7 +222,8 @@ Tahapan yang diimplementasikan di `app/Services/TopsisService.php`:
 5. **Solusi ideal** — A⁺ (max benefit/min cost), A⁻ (min benefit/max cost).
 6. **Jarak Euclidean** — `D_i⁺`, `D_i⁻`.
 7. **Nilai preferensi** — `V_i = D_i⁻ / (D_i⁺ + D_i⁻)`.
-8. **Ranking** — urut nilai V tertinggi; tie-break berdasarkan judul.
+8. **Ranking** — urut nilai V tertinggi. Nilai V yang sama mendapat peringkat
+   yang sama sebagaimana `RANK.EQ` di Excel. Judul dan ID menentukan urutan tampilan saat seri.
 
 Pembagian dengan nol ditangani (nilai 0), dan alternatif dengan nilai kriteria
 tidak lengkap dikeluarkan serta dicatat jumlahnya pada hasil perhitungan.
@@ -251,6 +255,8 @@ untuk pengelompokan katalog.
    nilai terbaru. Akun mahasiswa dapat menyimpan hasil di `/rekomendasi`.
 4. Buka **Laporan PDF** di panel administrator (`/admin/laporan`) untuk
    mengunduh laporan alternatif, kriteria, bobot, perhitungan, dan ranking.
+   Halaman yang sama menyediakan pengaturan kota, jabatan, dan nama penandatangan.
+   Lambang DPR RI pada kop berasal dari [Repositori DPR RI](https://repositori.dpr.go.id/apw_dpr/images/favicon-repo-dpr.png).
 
 Jika bobot belum lengkap atau tidak ada e-book dengan nilai lengkap, sistem menolak
 menjalankan TOPSIS dan menampilkan pesan yang sesuai.

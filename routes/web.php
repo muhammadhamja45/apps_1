@@ -100,5 +100,6 @@ return [
     ['GET', '/admin/perhitungan/{id}/ekspor', [AdminCalculationController::class, 'export'], 'admin'],
     ['GET', '/admin/perhitungan/{id}', [AdminCalculationController::class, 'show'], 'admin'],
     ['GET', '/admin/laporan', [AdminReportController::class, 'index'], 'admin'],
+    ['POST', '/admin/laporan/tanda-tangan', [AdminReportController::class, 'updateSignature'], 'admin'],
     ['GET', '/admin/laporan/{type}/pdf', [AdminReportController::class, 'download'], 'admin'],
 ];

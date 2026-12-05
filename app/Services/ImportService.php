@@ -76,9 +76,8 @@ final class ImportService
      */
     public function syncShowcase(?int $userId = null, bool $onlyMissing = false): array
     {
-        $rows = Database::connection()
-            ->query("SELECT * FROM {$this->showcaseTable} ORDER BY id")
-            ->fetchAll();
+        $database = Database::connection();
+        $rows = $database->query("SELECT * FROM {$this->showcaseTable} ORDER BY id")->fetchAll();
 
         $inserted = 0;
         $updated = 0;
@@ -111,9 +110,13 @@ final class ImportService
                 }
 
                 $description = $this->cleanDescription($row['description'] ?? null);
+                $database->beginTransaction();
                 $categoryId = $this->ensureCategory($row['category'] ?? null);
-                $year = $this->extractYear($title, $description);
-                $author = $this->extractAuthor((string) ($row['description'] ?? ''));
+                // FlipBuilder's upload date and the date ranges in document titles may describe different years.
+                $inferYear = parse_url($sourceUrl ?? '', PHP_URL_HOST) !== 'online.flipbuilder.com';
+                $year = $this->extractYear($title, $description, $inferYear);
+                $author = $this->extractAuthor($description ?? '');
+                $publisher = $this->extractCredit('Penerbit', $description ?? '');
                 $coverUrl = trim((string) ($row['cover_image_url'] ?? '')) ?: null;
                 $pageCount = $row['page_count'] !== null ? max(0, (int) $row['page_count']) : null;
 
@@ -127,7 +130,9 @@ final class ImportService
                         'category_id' => $categoryId,
                         'publication_year' => $year,
                         'author' => $author,
+                        'publisher' => $publisher,
                     ]);
+                    $database->commit();
                     $updated++;
                     continue;
                 }
@@ -136,6 +141,7 @@ final class ImportService
                     'external_id' => $externalId,
                     'title' => $title,
                     'author' => $author,
+                    'publisher' => $publisher,
                     'publication_year' => $year,
                     'category_id' => $categoryId,
                     'description' => $description,
@@ -146,14 +152,18 @@ final class ImportService
                     'is_featured' => false,
                 ]);
 
-                $subjectIds = $this->classifySubjects($title, $description);
+                $subjectIds = $this->classifySubjects($title, $description ?? '');
                 if ($subjectIds !== []) {
                     Ebook::setSubjects($ebookId, $subjectIds);
-                    $subjectsAssigned += count($subjectIds);
                 }
 
+                $database->commit();
+                $subjectsAssigned += count($subjectIds);
                 $inserted++;
             } catch (Throwable $exception) {
+                if ($database->inTransaction()) {
+                    $database->rollBack();
+                }
                 $errors[] = 'Baris staging #' . $row['id'] . ': ' . $exception->getMessage();
             }
         }
@@ -405,12 +415,16 @@ final class ImportService
         return $text === '' ? null : $text;
     }
 
-    public function extractYear(string $title, ?string $description): ?int
+    public function extractYear(string $title, ?string $description, bool $inferFromTitle = true): ?int
     {
         $haystack = $title . ' ' . (string) $description;
         $year = null;
 
-        if (preg_match('/\((\d{4})\)/u', $haystack, $matches) === 1) {
+        if (preg_match('/^Tahun terbit:\h*(\d{4})\h*$/miu', (string) $description, $matches) === 1) {
+            $year = (int) $matches[1];
+        } elseif (!$inferFromTitle) {
+            return null;
+        } elseif (preg_match('/\((\d{4})\)/u', $haystack, $matches) === 1) {
             $year = (int) $matches[1];
         } elseif (preg_match('/\bTahun\s+(\d{4})\b/ui', $haystack, $matches) === 1) {
             $year = (int) $matches[1];
@@ -426,11 +440,16 @@ final class ImportService
         return $year;
     }
 
-    public function extractAuthor(string $rawDescription): ?string
+    public function extractAuthor(string $description): ?string
     {
-        if (preg_match('/Penulis\s*:\s*([^<\r\n]+)/ui', $rawDescription, $matches) === 1) {
-            $author = trim(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            return $author === '' ? null : mb_substr($author, 0, 200);
+        return $this->extractCredit('Penulis', $description);
+    }
+
+    private function extractCredit(string $label, string $description): ?string
+    {
+        if (preg_match('/^' . preg_quote($label, '/') . '\h*:\h*([^\r\n]+)/miu', $description, $matches) === 1) {
+            $credit = trim($matches[1]);
+            return $credit === '' ? null : mb_substr($credit, 0, 200);
         }
 
         return null;

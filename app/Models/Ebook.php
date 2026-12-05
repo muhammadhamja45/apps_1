@@ -217,7 +217,10 @@ final class Ebook extends Model
     public static function setSubjects(int $ebookId, array $subjectIds): void
     {
         $db = self::db();
-        $db->beginTransaction();
+        $ownsTransaction = !$db->inTransaction();
+        if ($ownsTransaction) {
+            $db->beginTransaction();
+        }
         try {
             self::value('SELECT id FROM ebooks WHERE id = :id FOR UPDATE', ['id' => $ebookId]);
             self::run('DELETE FROM ebook_subjects WHERE ebook_id = :ebook_id', ['ebook_id' => $ebookId]);
@@ -230,9 +233,13 @@ final class Ebook extends Model
                     );
                 }
             }
-            $db->commit();
+            if ($ownsTransaction) {
+                $db->commit();
+            }
         } catch (\Throwable $exception) {
-            $db->rollBack();
+            if ($ownsTransaction && $db->inTransaction()) {
+                $db->rollBack();
+            }
             throw $exception;
         }
     }
@@ -314,7 +321,8 @@ final class Ebook extends Model
                 page_count = :page_count,
                 category_id = COALESCE(:category_id, category_id),
                 publication_year = COALESCE(publication_year, :publication_year),
-                author = COALESCE(author, :author)
+                author = COALESCE(author, :author),
+                publisher = COALESCE(publisher, :publisher)
              WHERE id = :id',
             [
                 'id' => $id,
@@ -326,6 +334,7 @@ final class Ebook extends Model
                 'category_id' => $data['category_id'] ?? null,
                 'publication_year' => $data['publication_year'] ?? null,
                 'author' => $data['author'] ?? null,
+                'publisher' => $data['publisher'] ?? null,
             ]
         );
     }

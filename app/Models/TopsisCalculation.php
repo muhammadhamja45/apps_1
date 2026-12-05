@@ -106,7 +106,7 @@ final class TopsisCalculation extends Model
              JOIN ebooks e ON e.id = d.ebook_id
              LEFT JOIN categories c ON c.id = e.category_id
              WHERE d.calculation_id = :calculation_id
-             ORDER BY d.rank_position',
+             ORDER BY d.rank_position, d.id',
             ['calculation_id' => $calculationId]
         );
     }
@@ -122,7 +122,7 @@ final class TopsisCalculation extends Model
              JOIN ebooks e ON e.id = d.ebook_id
              LEFT JOIN categories c ON c.id = e.category_id
              WHERE d.calculation_id = :calculation_id
-             ORDER BY d.rank_position
+             ORDER BY d.rank_position, d.id
              LIMIT ' . $limit,
             ['calculation_id' => $calculationId]
         );

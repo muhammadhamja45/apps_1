@@ -17,3 +17,20 @@
         </li>
     <?php endforeach; ?>
 </ul>
+
+<div class="card mt-6 p-5">
+    <h2 class="mb-4 font-medium text-navy-900">Tanda tangan laporan</h2>
+    <form method="post" action="<?= url('/admin/laporan/tanda-tangan') ?>" class="space-y-4">
+        <?= csrf_field() ?>
+        <div class="grid gap-4 md:grid-cols-3">
+            <?php foreach (['report_city' => 'Kota', 'report_signer_position' => 'Jabatan', 'report_signer_name' => 'Nama penandatangan'] as $field => $label): ?>
+                <div>
+                    <label for="<?= e($field) ?>" class="label"><?= e($label) ?></label>
+                    <input type="text" id="<?= e($field) ?>" name="<?= e($field) ?>" maxlength="100"
+                           value="<?= e(setting($field, '')) ?>" class="input">
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <button class="btn btn-primary" type="submit">Simpan pengaturan</button>
+    </form>
+</div>

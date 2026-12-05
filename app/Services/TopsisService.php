@@ -173,8 +173,12 @@ final class TopsisService
             return $a['ebook_id'] <=> $b['ebook_id'];
         });
 
-        foreach ($results as $rank => $result) {
-            $results[$rank]['rank'] = $rank + 1;
+        $rank = 1;
+        foreach ($results as $index => $result) {
+            if ($index > 0 && $result['preference'] !== $results[$index - 1]['preference']) {
+                $rank = $index + 1;
+            }
+            $results[$index]['rank'] = $rank;
         }
 
         return [
